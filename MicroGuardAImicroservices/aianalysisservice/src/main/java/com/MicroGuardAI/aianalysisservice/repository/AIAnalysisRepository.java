@@ -9,4 +9,6 @@ public interface AIAnalysisRepository extends MongoRepository<AIAnalysis,String>
     List<AIAnalysis> findByProjectId(String projectId);
 
     List<AIAnalysis> findByUserId(String userId);
+
+    List<AIAnalysis> findByProjectIdAndUserIdOrderByCreatedAtDesc(String projectId, String userId);
 }

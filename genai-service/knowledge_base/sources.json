@@ -1,0 +1,308 @@
+{
+  "owasp/Authentication_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Authentication Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Authorization_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Authorization Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Cross-Site Request Forgery Prevention Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Database_Security_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Database Security Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Database_Security_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Denial_of_Service_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Denial of Service Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Denial_of_Service_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Docker_Security_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Docker Security Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Docker_Security_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Error_Handling_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Error Handling Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/File_Upload_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "File Upload Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Input_Validation_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Input Validation Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/JSON_Web_Token_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "JSON Web Token Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Key_Management_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Key Management Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Key_Management_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Kubernetes_Security_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Kubernetes Security Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Kubernetes_Security_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/LLM_Prompt_Injection_Prevention_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "LLM Prompt Injection Prevention Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/LLM_Prompt_Injection_Prevention_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Logging_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Logging Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Mass_Assignment_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Mass Assignment Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Microservices_Security_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Microservices Security Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Microservices_Security_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/REST_Security_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "REST Security Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Secrets_Management_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Secrets Management Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Server Side Request Forgery Prevention Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "owasp/Transport_Layer_Security_Cheat_Sheet.md": {
+    "source": "OWASP Cheat Sheet Series",
+    "title": "Transport Layer Security Cheat Sheet",
+    "url": "https://cheatsheetseries.owasp.org/cheatsheets/Transport_Layer_Security_Cheat_Sheet.html",
+    "license": "CC BY-SA 4.0"
+  },
+  "spring-security/jwt.adoc": {
+    "source": "Spring Security Reference",
+    "title": "Spring Security: jwt",
+    "url": "https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html",
+    "license": "Apache-2.0"
+  },
+  "spring-security/index.adoc": {
+    "source": "Spring Security Reference",
+    "title": "Spring Security: index",
+    "url": "https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/index.html",
+    "license": "Apache-2.0"
+  },
+  "spring-security/method-security.adoc": {
+    "source": "Spring Security Reference",
+    "title": "Spring Security: method security",
+    "url": "https://docs.spring.io/spring-security/reference/servlet/authorization/method-security.html",
+    "license": "Apache-2.0"
+  },
+  "spring-security/csrf.adoc": {
+    "source": "Spring Security Reference",
+    "title": "Spring Security: csrf",
+    "url": "https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html",
+    "license": "Apache-2.0"
+  },
+  "spring-security/cors.adoc": {
+    "source": "Spring Security Reference",
+    "title": "Spring Security: cors",
+    "url": "https://docs.spring.io/spring-security/reference/servlet/integrations/cors.html",
+    "license": "Apache-2.0"
+  },
+  "spring-cloud-gateway/requestratelimiter-factory.adoc": {
+    "source": "Spring Cloud Gateway Reference",
+    "title": "Spring Cloud Gateway: requestratelimiter factory",
+    "url": "https://docs.spring.io/spring-cloud-gateway/reference/spring-cloud-gateway-server-webflux/gatewayfilter-factories/requestratelimiter-factory.html",
+    "license": "Apache-2.0"
+  },
+  "spring-cloud-gateway/circuitbreaker-filter-factory.adoc": {
+    "source": "Spring Cloud Gateway Reference",
+    "title": "Spring Cloud Gateway: circuitbreaker filter factory",
+    "url": "https://docs.spring.io/spring-cloud-gateway/reference/spring-cloud-gateway-server-webflux/gatewayfilter-factories/circuitbreaker-filter-factory.html",
+    "license": "Apache-2.0"
+  },
+  "spring-cloud-gateway/retry-factory.adoc": {
+    "source": "Spring Cloud Gateway Reference",
+    "title": "Spring Cloud Gateway: retry factory",
+    "url": "https://docs.spring.io/spring-cloud-gateway/reference/spring-cloud-gateway-server-webflux/gatewayfilter-factories/retry-factory.html",
+    "license": "Apache-2.0"
+  },
+  "spring-cloud-gateway/requestsize-factory.adoc": {
+    "source": "Spring Cloud Gateway Reference",
+    "title": "Spring Cloud Gateway: requestsize factory",
+    "url": "https://docs.spring.io/spring-cloud-gateway/reference/spring-cloud-gateway-server-webflux/gatewayfilter-factories/requestsize-factory.html",
+    "license": "Apache-2.0"
+  },
+  "spring-cloud-gateway/spring-security.adoc": {
+    "source": "Spring Cloud Gateway Reference",
+    "title": "Spring Cloud Gateway: spring security",
+    "url": "https://docs.spring.io/spring-cloud-gateway/reference/spring-cloud-gateway-server-webflux/spring-security.html",
+    "license": "Apache-2.0"
+  },
+  "spring-cloud-gateway/tls-and-ssl.adoc": {
+    "source": "Spring Cloud Gateway Reference",
+    "title": "Spring Cloud Gateway: tls and ssl",
+    "url": "https://docs.spring.io/spring-cloud-gateway/reference/spring-cloud-gateway-server-webflux/tls-and-ssl.html",
+    "license": "Apache-2.0"
+  },
+  "spring-boot/endpoints.adoc": {
+    "source": "Spring Boot Reference",
+    "title": "Spring Boot: endpoints",
+    "url": "https://docs.spring.io/spring-boot/reference/actuator/endpoints.html",
+    "license": "Apache-2.0"
+  },
+  "spring-boot/ssl.adoc": {
+    "source": "Spring Boot Reference",
+    "title": "Spring Boot: ssl",
+    "url": "https://docs.spring.io/spring-boot/reference/features/ssl.html",
+    "license": "Apache-2.0"
+  },
+  "spring-boot/spring-security.adoc": {
+    "source": "Spring Boot Reference",
+    "title": "Spring Boot: spring security",
+    "url": "https://docs.spring.io/spring-boot/reference/web/spring-security.html",
+    "license": "Apache-2.0"
+  },
+  "spring-boot/kafka.adoc": {
+    "source": "Spring Boot Reference",
+    "title": "Spring Boot: kafka",
+    "url": "https://docs.spring.io/spring-boot/reference/messaging/kafka.html",
+    "license": "Apache-2.0"
+  },
+  "spring-kafka/annotation-error-handling.adoc": {
+    "source": "Spring for Apache Kafka Reference",
+    "title": "Spring for Apache Kafka: annotation error handling",
+    "url": "https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html",
+    "license": "Apache-2.0"
+  },
+  "spring-kafka/serdes.adoc": {
+    "source": "Spring for Apache Kafka Reference",
+    "title": "Spring for Apache Kafka: serdes",
+    "url": "https://docs.spring.io/spring-kafka/reference/kafka/serdes.html",
+    "license": "Apache-2.0"
+  },
+  "spring-cloud-config/security.adoc": {
+    "source": "Spring Cloud Config Reference",
+    "title": "Spring Cloud Config: security",
+    "url": "https://docs.spring.io/spring-cloud-config/reference/server/security.html",
+    "license": "Apache-2.0"
+  },
+  "spring-cloud-config/encryption-and-decryption.adoc": {
+    "source": "Spring Cloud Config Reference",
+    "title": "Spring Cloud Config: encryption and decryption",
+    "url": "https://docs.spring.io/spring-cloud-config/reference/server/encryption-and-decryption.html",
+    "license": "Apache-2.0"
+  },
+  "redis/security-overview.md": {
+    "source": "Redis Documentation",
+    "title": "Redis: security overview",
+    "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/security/",
+    "license": "see redis/docs repository licence"
+  },
+  "redis/acl.md": {
+    "source": "Redis Documentation",
+    "title": "Redis: acl",
+    "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/",
+    "license": "see redis/docs repository licence"
+  },
+  "redis/encryption.md": {
+    "source": "Redis Documentation",
+    "title": "Redis: encryption",
+    "url": "https://redis.io/docs/latest/operate/oss_and_stack/management/security/encryption/",
+    "license": "see redis/docs repository licence"
+  },
+  "microservices/api-gateway.txt": {
+    "source": "microservices.io Patterns",
+    "title": "microservices.io Patterns: api gateway",
+    "url": "https://microservices.io/patterns/apigateway.html",
+    "license": "(c) Chris Richardson; attribution only, review before redistribution"
+  },
+  "microservices/circuit-breaker.txt": {
+    "source": "microservices.io Patterns",
+    "title": "microservices.io Patterns: circuit breaker",
+    "url": "https://microservices.io/patterns/reliability/circuit-breaker.html",
+    "license": "(c) Chris Richardson; attribution only, review before redistribution"
+  },
+  "microservices/database-per-service.txt": {
+    "source": "microservices.io Patterns",
+    "title": "microservices.io Patterns: database per service",
+    "url": "https://microservices.io/patterns/data/database-per-service.html",
+    "license": "(c) Chris Richardson; attribution only, review before redistribution"
+  },
+  "microservices/saga.txt": {
+    "source": "microservices.io Patterns",
+    "title": "microservices.io Patterns: saga",
+    "url": "https://microservices.io/patterns/data/saga.html",
+    "license": "(c) Chris Richardson; attribution only, review before redistribution"
+  },
+  "microservices/access-token.txt": {
+    "source": "microservices.io Patterns",
+    "title": "microservices.io Patterns: access token",
+    "url": "https://microservices.io/patterns/security/access-token.html",
+    "license": "(c) Chris Richardson; attribution only, review before redistribution"
+  },
+  "microservices/service-registry.txt": {
+    "source": "microservices.io Patterns",
+    "title": "microservices.io Patterns: service registry",
+    "url": "https://microservices.io/patterns/service-registry.html",
+    "license": "(c) Chris Richardson; attribution only, review before redistribution"
+  },
+  "microservices/externalized-configuration.txt": {
+    "source": "microservices.io Patterns",
+    "title": "microservices.io Patterns: externalized configuration",
+    "url": "https://microservices.io/patterns/externalized-configuration.html",
+    "license": "(c) Chris Richardson; attribution only, review before redistribution"
+  },
+  "microservices/health-check-api.txt": {
+    "source": "microservices.io Patterns",
+    "title": "microservices.io Patterns: health check api",
+    "url": "https://microservices.io/patterns/observability/health-check-api.html",
+    "license": "(c) Chris Richardson; attribution only, review before redistribution"
+  },
+  "microservices/distributed-tracing.txt": {
+    "source": "microservices.io Patterns",
+    "title": "microservices.io Patterns: distributed tracing",
+    "url": "https://microservices.io/patterns/observability/distributed-tracing.html",
+    "license": "(c) Chris Richardson; attribution only, review before redistribution"
+  }
+}

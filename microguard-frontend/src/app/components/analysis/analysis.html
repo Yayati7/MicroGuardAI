@@ -31,7 +31,7 @@
         <span class="analysis-id-val">{{ projectId || '—' }}</span>
       </div>
     </div>
-    <div class="analysis-header-right" *ngIf="!loading && result.length > 0">
+    <div class="analysis-header-right" *ngIf="!loading && (report || result.length > 0)">
       <div class="badge" style="font-size:12px">
         <span class="badge-dot"></span>
         Analysis Complete
@@ -78,7 +78,7 @@
   </div>
 
   <!-- EMPTY STATE -->
-  <div class="empty-result fade-up" *ngIf="!loading && result.length === 0">
+  <div class="empty-result fade-up" *ngIf="!loading && !report && result.length === 0">
     <div class="empty-icon">
       <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.2" width="40" height="40">
         <circle cx="24" cy="24" r="18"/>
@@ -90,8 +90,81 @@
     <a href="/dashboard" class="btn btn-outline" style="margin-top:24px">Return to Dashboard</a>
   </div>
 
-  <!-- RESULTS -->
-  <div class="analysis-results fade-up" *ngIf="!loading && result.length > 0">
+  <!-- RESULTS: structured RAG report (2.0) -->
+  <div class="analysis-results fade-up" *ngIf="!loading && report">
+
+    <div class="score-card">
+      <div>
+        <div class="score-num">{{ report.score }}</div>
+        <div class="score-label">Architecture score</div>
+      </div>
+      <div class="score-summary">{{ report.summary }}</div>
+      <span class="rag-badge" *ngIf="report.ragUsed" title="Grounded in retrieved documentation">
+        RAG · {{ report.retrievedCount }} passages
+      </span>
+      <span class="rag-badge" *ngIf="!report.ragUsed" style="color:#ffd166;border-color:#ffd166">Not doc-grounded</span>
+    </div>
+
+    <div class="review-banner" *ngIf="report.warnings?.length">
+      <div *ngFor="let w of report.warnings">{{ w }}</div>
+    </div>
+
+    <div class="risk-card" *ngFor="let risk of report.risks">
+      <div class="risk-head" (click)="toggle(risk.id)">
+        <span class="sev" [ngClass]="severityClass(risk.severity)">{{ risk.severity }}</span>
+        <span class="risk-title">{{ risk.title }}</span>
+        <span class="risk-cat">{{ risk.category }}</span>
+      </div>
+
+      <div class="risk-body" *ngIf="expanded.has(risk.id)">
+        <h4>Description</h4><div>{{ risk.description }}</div>
+        <h4>Root cause</h4><div>{{ risk.rootCause }}</div>
+        <h4>Why it exists</h4><div>{{ risk.whyItExists }}</div>
+        <h4>Potential impact</h4><div>{{ risk.impact }}</div>
+        <h4>Recommended solution</h4><div>{{ risk.recommendedSolution }}</div>
+
+        <h4>Supporting documentation</h4>
+        <ul class="ref-list" *ngIf="risk.references?.length; else noRefs">
+          <li *ngFor="let ref of risk.references">
+            <a *ngIf="safeUrl(ref.url)" [href]="safeUrl(ref.url)" target="_blank" rel="noopener noreferrer">{{ ref.source }} — {{ ref.title }}</a>
+            <span *ngIf="!safeUrl(ref.url)">{{ ref.source }} — {{ ref.title }}</span>
+            <span *ngIf="ref.section"> · {{ ref.section }}</span>
+            <span class="ref-excerpt">“{{ ref.excerpt }}…”</span>
+          </li>
+        </ul>
+        <ng-template #noRefs><div class="risk-cat">No supporting documentation was matched for this risk.</div></ng-template>
+
+        <div class="fix-actions">
+          <button class="mini-btn" [disabled]="generating.has(risk.id)" (click)="generateFix(risk)">
+            {{ generating.has(risk.id) ? 'Generating fix… (up to ~1 min)' : (latestFix(risk.id) ? 'Regenerate fix' : 'Generate fix') }}
+          </button>
+        </div>
+        <div class="form-error" *ngIf="fixErrors[risk.id]">{{ fixErrors[risk.id] }}</div>
+
+        <ng-container *ngIf="latestFix(risk.id) as fix">
+          <ng-container *ngTemplateOutlet="fixView; context: { $implicit: fix }"></ng-container>
+        </ng-container>
+      </div>
+    </div>
+
+    <!-- Fix history -->
+    <div class="fix-history" *ngIf="fixes.length">
+      <div class="section-tag">Fix history</div>
+      <div *ngFor="let fix of fixes">
+        <div class="fix-history-item" (click)="openFix(fix.id)">
+          <span>{{ fix.riskId }} · {{ fix.riskTitle }}</span>
+          <span class="risk-cat">{{ fix.status }} · {{ fix.createdAt | date:'MMM d, h:mm a' }}</span>
+        </div>
+        <div *ngIf="openFixId === fix.id && fix.status === 'COMPLETED'">
+          <ng-container *ngTemplateOutlet="fixView; context: { $implicit: fix }"></ng-container>
+        </div>
+        <div class="form-error" *ngIf="openFixId === fix.id && fix.status === 'FAILED'">{{ fix.error }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTS: legacy plain text (1.0 results, or when the structured report is unavailable) -->
+  <div class="analysis-results fade-up" *ngIf="!loading && !report && result.length > 0">
     <div class="result-item" *ngFor="let item of result">
 
       <!-- Result Content -->
@@ -104,7 +177,7 @@
           </div>
           <span class="result-card-title">Security Report</span>
           <div class="result-card-actions">
-            <button class="result-action-btn" title="Copy">
+            <button class="result-action-btn" title="Copy" (click)="copy(item.result, 'legacy')">
               <svg viewBox="0 0 16 16" fill="none" width="14" height="14">
                 <rect x="2" y="5" width="9" height="11" rx="1" stroke="currentColor" stroke-width="1.2"/>
                 <path d="M5 5V4a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-1" stroke="currentColor" stroke-width="1.2"/>
@@ -120,6 +193,62 @@
 
     </div>
   </div>
+
+  <!-- Fix proposal view (shared by the risk card and the history list) -->
+  <ng-template #fixView let-fix>
+    <div class="fix-view" *ngIf="fix.result as r">
+      <div class="review-banner">{{ r.disclaimer }}</div>
+      <div class="review-banner" *ngIf="r.mode === 'STANDARD_EXAMPLE'">
+        No source files were supplied, so this is a <strong>standard implementation example</strong> for your stack, not a patch of your code.
+      </div>
+      <div class="review-banner" *ngFor="let w of r.warnings">{{ w }}</div>
+
+      <h4>Original problem</h4><div>{{ r.originalProblem }}</div>
+      <h4>Root cause</h4><div>{{ r.rootCause }}</div>
+      <h4>Suggested solution</h4><div>{{ r.suggestedSolution }}</div>
+
+      <ng-container *ngIf="r.dependencies?.length">
+        <h4>Required dependencies</h4>
+        <ul class="steps-list"><li *ngFor="let d of r.dependencies">{{ d }}</li></ul>
+      </ng-container>
+
+      <div *ngFor="let c of r.changes">
+        <h4>{{ c.fileName }} <span class="risk-cat" *ngIf="c.partial">(partial — changed section only)</span></h4>
+        <div>{{ c.description }}</div>
+        <div class="fix-actions">
+          <button class="mini-btn" (click)="copy(c.after, fix.id + c.fileName)">{{ copied === fix.id + c.fileName ? 'Copied ✓' : 'Copy' }}</button>
+          <button class="mini-btn" (click)="download(c.fileName, c.after)">Download</button>
+        </div>
+        <div class="code-grid" *ngIf="c.before; else afterOnly">
+          <div class="code-col"><h5>Before (your file, secrets redacted)</h5><pre class="code-block before">{{ c.before }}</pre></div>
+          <div class="code-col"><h5>After (suggested)</h5><pre class="code-block after">{{ c.after }}</pre></div>
+        </div>
+        <ng-template #afterOnly>
+          <div class="code-col"><h5>Suggested {{ c.isExample ? 'example' : 'code' }}</h5><pre class="code-block after">{{ c.after }}</pre></div>
+        </ng-template>
+      </div>
+
+      <h4>Explanation of changes</h4><div>{{ r.explanation }}</div>
+      <ng-container *ngIf="r.implementationSteps?.length">
+        <h4>Implementation steps</h4>
+        <ol class="steps-list"><li *ngFor="let s of r.implementationSteps">{{ s }}</li></ol>
+      </ng-container>
+      <ng-container *ngIf="r.testingRecommendations?.length">
+        <h4>Testing recommendations</h4>
+        <ul class="steps-list"><li *ngFor="let s of r.testingRecommendations">{{ s }}</li></ul>
+      </ng-container>
+      <ng-container *ngIf="r.references?.length">
+        <h4>Documentation</h4>
+        <ul class="ref-list">
+          <li *ngFor="let ref of r.references">
+            <a *ngIf="safeUrl(ref.url)" [href]="safeUrl(ref.url)" target="_blank" rel="noopener noreferrer">{{ ref.source }} — {{ ref.title }}</a>
+            <span *ngIf="!safeUrl(ref.url)">{{ ref.source }} — {{ ref.title }}</span>
+          </li>
+        </ul>
+      </ng-container>
+      <div class="fix-actions"><button class="mini-btn" (click)="downloadAll(fix)">Download full proposal (.md)</button></div>
+    </div>
+  </ng-template>
 
   <!-- Footer Actions -->
   <div class="analysis-actions fade-up" *ngIf="!loading">

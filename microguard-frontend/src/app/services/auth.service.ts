@@ -2,6 +2,7 @@
 import Keycloak from 'keycloak-js';
 import { Injectable, PLATFORM_ID, Inject } from '@angular/core';
 import { isPlatformBrowser } from '@angular/common';
+import { appOrigin, keycloakUrl } from './app-origin';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -35,7 +36,7 @@ export class AuthService {
     }
 
     this.keycloak = new Keycloak({
-      url: 'https://34.14.214.173.nip.io/auth',
+      url: keycloakUrl(),
       realm: 'microguard',
       clientId: 'microguard-client'
     });
@@ -76,7 +77,7 @@ export class AuthService {
     if (!this.isBrowser) return;
 
     const kc = new Keycloak({
-      url: 'https://34.14.214.173.nip.io/auth',
+      url: keycloakUrl(),
       realm: 'microguard',
       clientId: 'microguard-client'
     });
@@ -88,10 +89,10 @@ export class AuthService {
         sessionStorage.setItem('mg_token', kc.token || '');
         sessionStorage.setItem('mg_refresh_token', kc.refreshToken || '');
         sessionStorage.setItem('mg_id_token', kc.idToken || '');
-        window.location.href = 'https://34.14.214.173.nip.io/dashboard';
+        window.location.href = appOrigin() + '/dashboard';
       } else {
         kc.login({
-          redirectUri: 'https://34.14.214.173.nip.io/dashboard',
+          redirectUri: appOrigin() + '/dashboard',
           idpHint: 'google'
         });
       }
@@ -101,7 +102,7 @@ export class AuthService {
   register(options?: any): any {
     if (!this.isBrowser || !this.keycloak) return;
     this.keycloak.login({
-      redirectUri: 'https://34.14.214.173.nip.io/dashboard',
+      redirectUri: appOrigin() + '/dashboard',
       idpHint: 'google',
       ...options
     });
@@ -116,7 +117,7 @@ export class AuthService {
     sessionStorage.removeItem('mg_refresh_token');
     sessionStorage.removeItem('mg_id_token');
 
-    this.keycloak.logout({ redirectUri: 'https://34.14.214.173.nip.io/' });
+    this.keycloak.logout({ redirectUri: appOrigin() + '/' });
   }
 
   isLoggedIn(): boolean {
@@ -146,7 +147,7 @@ export class AuthService {
       sessionStorage.removeItem('mg_id_token');
 
       this.keycloak.login({
-        redirectUri: 'https://34.14.214.173.nip.io/dashboard',
+        redirectUri: appOrigin() + '/dashboard',
         idpHint: 'google'
       });
 

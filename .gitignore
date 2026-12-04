@@ -5,3 +5,41 @@
 # OS
 .DS_Store
 Thumbs.db
+# Docker / secrets
+.env
+*.env
+!.env.example
+backups/
+certs/
+
+# --- 2.0 additions ---
+.idea/
+*.iml
+.vscode/
+node_modules/
+dist/
+.angular/
+target/
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.log
+logs/
+*.pem
+*.key
+*.p12
+*.jks
+certs/
+backups/
+*.sql.gz
+*.archive.gz
+genai-service/data/
+**/chroma/
+uploads/
+# local-only working documents (kept on disk, not published)
+MICROGUARD_AI_2.0_DOCUMENTATION.md
+MICROGUARD_AI_2.0_PROGRESS.md
+MICROGUARD_AI_2.0_GENAI_GUIDE.md
+GCP_VM_DEPLOYMENT_GUIDE.md

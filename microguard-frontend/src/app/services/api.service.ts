@@ -1,14 +1,15 @@
 import { Injectable } from '@angular/core';
 import axios from 'axios';
 import { AuthService } from './auth.service';
+import { appOrigin } from './app-origin';
 
 @Injectable({
   providedIn: 'root'
 })
 export class ApiService {
 
-  // ✅ CHANGED: localhost → VM IP
-  private baseUrl = 'https://34.14.214.173.nip.io';
+  // same-origin: nginx proxies /api to the gateway
+  private get baseUrl() { return appOrigin(); }
 
   constructor(private auth: AuthService) {}
 
@@ -40,5 +41,16 @@ export class ApiService {
   async getAnalysis(projectId: string) {
     const headers = await this.getHeaders();
     return axios.get(`${this.baseUrl}/api/analysis/${projectId}`, { headers });
+  }
+
+  // ── 2.0 ──────────────────────────────────────────────
+  async generateFix(projectId: string, riskId: string) {
+    const headers = await this.getHeaders();
+    return axios.post(`${this.baseUrl}/api/analysis/${projectId}/remediation`, { riskId }, { headers, timeout: 300000 });
+  }
+
+  async getFixHistory(projectId: string) {
+    const headers = await this.getHeaders();
+    return axios.get(`${this.baseUrl}/api/analysis/${projectId}/remediation`, { headers });
   }
 }

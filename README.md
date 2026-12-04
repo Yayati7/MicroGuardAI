@@ -56,6 +56,41 @@ Browser → Nginx → Angular Frontend (SSR)
 
 ---
 
+## 🆕 MicroGuard AI 2.0 — RAG-powered risk intelligence & AI code fixes
+
+- **RAG-grounded analysis:** a new Python **FastAPI GenAI service** (`genai-service/`) retrieves passages from a **ChromaDB** knowledge base of official docs (OWASP cheat sheets, Spring Security / Boot / Cloud Gateway / Config / Kafka, Redis security, microservices.io patterns — see `genai-service/knowledge_base/sources.json` for URLs and licences) and passes them to **Mistral**. The result is a structured, validated report (score, severity, root cause, impact, references). Citations are verified against what was actually retrieved.
+- **AI code fixes:** per detected risk, *Generate fix* produces a Java / Spring Boot / YAML proposal with a before/after view, copy/download and saved history. Fixes are **suggestions for human review — never executed or applied automatically.**
+- **Basic / Advanced modes:** Basic keeps the original inputs. Advanced adds optional framework, language, version, auth mechanism and validated config/source file uploads (secrets are redacted).
+- **Graceful degradation:** if the GenAI service is down, the original Mistral analysis still runs.
+
+```
+Browser → nginx → Angular (static)
+                → /api  → API Gateway → User / Architecture / AI-Analysis services
+                → /auth → Keycloak
+Architecture Service → Kafka → AI-Analysis Service → GenAI service (FastAPI) → ChromaDB + Mistral
+```
+
+### Run everything with Docker
+```bash
+cp .env.example .env           # fill in passwords, MISTRAL_API_KEY, GENAI_INTERNAL_TOKEN (never commit .env)
+docker compose up -d --build   # only nginx is published (HTTP_PORT, default 80)
+docker compose ps              # wait until everything is "healthy"
+```
+Open `PUBLIC_BASE_URL` (default `http://localhost`). Data lives in the `postgres_data`, `mongo_data`, `kafka_data` and `chroma_data` volumes.
+Config-server property files contain only `${PLACEHOLDERS}`; real values come from `.env`.
+
+Local run **without** a Mistral key (canned model, real wiring): `docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build`, then `python tests/e2e/run_e2e.py http://localhost:<HTTP_PORT>`. The Keycloak realm needs a Google identity provider added by an admin for real logins; the test override ships throw-away test users.
+
+### Tests
+```bash
+cd genai-service && pip install -r requirements.txt && python -m pytest
+cd MicroGuardAImicroservices/architectureservice && mvn test -Dtest=UploadValidatorTest
+cd MicroGuardAImicroservices/aianalysisservice  && mvn test -Dtest='ArchitectureEventTest,AIServiceTest,RemediationServiceTest,GenAIClientTest'
+cd microguard-frontend && npx ng build
+```
+
+---
+
 ## 🙌 Acknowledgements
 Spring Boot • Spring Cloud • Apache Kafka • Angular • Keycloak • Mistral AI • MongoDB • PostgreSQL  
 

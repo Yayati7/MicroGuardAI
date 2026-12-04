@@ -76,6 +76,66 @@
           </div>
         </div>
 
+        <!-- 2.0: analysis mode -->
+        <div class="mode-switch" role="tablist" aria-label="Analysis mode">
+          <button type="button" class="mode-btn" [class.active]="analysisMode === 'BASIC'" (click)="setMode('BASIC')">
+            Basic Analysis
+          </button>
+          <button type="button" class="mode-btn" [class.active]="analysisMode === 'ADVANCED'" (click)="setMode('ADVANCED')">
+            Advanced + Code Fix
+          </button>
+        </div>
+
+        <div class="advanced-box" *ngIf="analysisMode === 'ADVANCED'">
+          <p class="adv-note">
+            All fields below are optional. They let AI generate fixes tailored to your stack.
+            Without source files you get a standard implementation example for your stack.
+          </p>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Backend Framework</label>
+              <select class="form-control" [(ngModel)]="backendFramework">
+                <option value="">— not specified —</option>
+                <option *ngFor="let f of frameworks" [value]="f">{{ f }}</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label">Programming Language</label>
+              <select class="form-control" [(ngModel)]="language">
+                <option value="">— not specified —</option>
+                <option *ngFor="let l of languages" [value]="l">{{ l }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="form-label">Framework Version</label>
+              <input class="form-control" [(ngModel)]="frameworkVersion" maxlength="30" placeholder="e.g. 3.5.11">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Authentication</label>
+              <select class="form-control" [(ngModel)]="authMechanism">
+                <option value="">— not specified —</option>
+                <option *ngFor="let a of authOptions" [value]="a">{{ a }}</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Config / Source files (optional, max {{ maxFiles }})</label>
+            <input class="form-control" type="file" multiple [accept]="allowedExtensions" (change)="onFilesSelected($event)">
+            <div class="upload-hint">Text files only ({{ allowedExtensions }}), ≤100 KB each. Secrets are redacted before analysis.</div>
+            <ul class="file-list" *ngIf="files.length">
+              <li *ngFor="let f of files"><span>{{ f.name }} · {{ (f.size / 1024) | number:'1.0-1' }} KB</span>
+                <button type="button" class="file-remove" (click)="removeFile(f.name)" aria-label="Remove file">✕</button></li>
+            </ul>
+            <ul class="upload-errors" *ngIf="uploadErrors.length">
+              <li *ngFor="let e of uploadErrors">{{ e }}</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="form-error" *ngIf="formError">{{ formError }}</div>
+
         <div class="form-info">
           <svg viewBox="0 0 16 16" fill="none" width="14" height="14">
             <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.2"/>
@@ -84,11 +144,11 @@
           AI will analyze your architecture for security vulnerabilities, exposed vectors, and configuration risks.
         </div>
 
-        <button class="btn btn-primary" style="width:100%;justify-content:center;padding:15px" (click)="addProject()">
+        <button class="btn btn-primary" style="width:100%;justify-content:center;padding:15px" (click)="addProject()" [disabled]="submitting">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16">
             <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7z"/>
           </svg>
-          Run AI Analysis
+          {{ analysisMode === 'ADVANCED' ? 'Run Advanced Analysis' : 'Run AI Analysis' }}
         </button>
       </div>
     </div>

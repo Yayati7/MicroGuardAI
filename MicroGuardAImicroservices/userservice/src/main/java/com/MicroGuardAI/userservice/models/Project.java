@@ -24,7 +24,7 @@ public class Project {
     @Column(length = 5000)
     private String architectureJson;
 
-    @Column(length = 10000)     // ✅ bigger for AI result
+    @Column(length = 20000)     // ✅ bigger for AI result (2.0: structured reports render to longer text)
     private String aiResult;
 
     @CreationTimestamp

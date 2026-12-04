@@ -1,0 +1,220 @@
+# MicroGuard AI 2.0 - complete stack. Only nginx (80/443) is public; everything else lives on the internal network.
+# Usage:  cp .env.example .env  (edit)  &&  docker compose up -d --build
+name: microguard
+
+x-java-service: &java-service
+  restart: unless-stopped
+  networks: [internal]
+  environment: &java-env
+    SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
+    PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in .env}
+    MONGO_USER: ${MONGO_USER:?}
+    MONGO_PASSWORD: ${MONGO_PASSWORD:?}
+    POSTGRES_USER: ${POSTGRES_USER:?}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+
+services:
+  # ------------------------------------------------------------------ data stores
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    networks: [internal]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: microguard_users
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init-databases.sh:/docker-entrypoint-initdb.d/init-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d microguard_users"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mongodb:
+    image: mongo:7
+    restart: unless-stopped
+    networks: [internal]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:?}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?}
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok' -u $${MONGO_INITDB_ROOT_USERNAME} -p $${MONGO_INITDB_ROOT_PASSWORD} --authenticationDatabase admin | grep -q 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  kafka:
+    image: apache/kafka:3.8.0
+    restart: unless-stopped
+    networks: [internal]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_MESSAGE_MAX_BYTES: 2097152
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 15s
+      retries: 10
+      start_period: 20s
+
+  # ------------------------------------------------------------------ identity
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    restart: unless-stopped
+    networks: [internal]
+    command: ["start", "--import-realm"]
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: ${POSTGRES_USER:?}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD:?}
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HOSTNAME: ${PUBLIC_BASE_URL:?}/auth          # tokens carry this issuer
+      KC_HOSTNAME_ADMIN: http://localhost:8180/auth   # admin console only via SSH tunnel
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:?}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?}
+      JAVA_OPTS_KC_HEAP: -Xms256m -Xmx700m
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL}              # substituted into the imported realm file
+    ports:
+      - "127.0.0.1:8180:8080"                         # loopback only (admin console through an SSH tunnel)
+    volumes:
+      - ./keycloak/${KEYCLOAK_REALM_FILE:-microguard-realm.json}:/opt/keycloak/data/import/microguard-realm.json:ro
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/localhost/9000 && echo -e 'GET /auth/health/ready HTTP/1.1\\r\\nhost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '\"status\": \"UP\"' <&3"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
+  # ------------------------------------------------------------------ spring cloud infrastructure
+  config-server:
+    <<: *java-service
+    build: ./MicroGuardAImicroservices/configserver
+    environment:                      # no SPRING_CONFIG_IMPORT: this one IS the config server
+      SPRING_CLOUD_CONFIG_ENABLED: "false"
+    # Property files hold ${PLACEHOLDERS}; each client service resolves them from its OWN environment,
+    # so the config server needs (and gets) no secrets.
+
+  eureka-server:
+    <<: *java-service
+    build: ./MicroGuardAImicroservices/eurekaserver
+    depends_on:
+      config-server: { condition: service_healthy }
+
+  gateway-service:
+    <<: *java-service
+    build: ./MicroGuardAImicroservices/gatewayservice
+    depends_on:
+      eureka-server: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+
+  # ------------------------------------------------------------------ business services
+  user-service:
+    <<: *java-service
+    build: ./MicroGuardAImicroservices/userservice
+    depends_on:
+      eureka-server: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+
+  architecture-service:
+    <<: *java-service
+    build: ./MicroGuardAImicroservices/architectureservice
+    depends_on:
+      eureka-server: { condition: service_healthy }
+      mongodb: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  ai-analysis-service:
+    <<: *java-service
+    build: ./MicroGuardAImicroservices/aianalysisservice
+    environment:
+      <<: *java-env
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      MISTRAL_BASE_URL: ${MISTRAL_BASE_URL:-https://api.mistral.ai/v1}
+      GENAI_URL: http://genai-service:8000
+      GENAI_INTERNAL_TOKEN: ${GENAI_INTERNAL_TOKEN:?}
+      USERSERVICE_URL: http://user-service:8081
+    depends_on:
+      eureka-server: { condition: service_healthy }
+      mongodb: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+      genai-service: { condition: service_started }   # loose: if GenAI is down the legacy analysis still runs
+
+  # ------------------------------------------------------------------ GenAI (Python)
+  genai-service:
+    build: ./genai-service
+    restart: unless-stopped
+    networks: [internal]
+    environment:
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      MISTRAL_BASE_URL: ${MISTRAL_BASE_URL:-https://api.mistral.ai/v1}
+      MISTRAL_MODEL: ${MISTRAL_MODEL:-mistral-small-latest}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-auto}
+      GENAI_INTERNAL_TOKEN: ${GENAI_INTERNAL_TOKEN:?set GENAI_INTERNAL_TOKEN in .env}
+      CHROMA_PATH: /data/chroma          # ChromaDB runs embedded in this service; this volume is its database
+      AUTO_INGEST: "true"
+    volumes:
+      - chroma_data:/data/chroma
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  # ------------------------------------------------------------------ web tier
+  frontend:
+    build: ./microguard-frontend       # production Angular build served by nginx (static files only)
+    restart: unless-stopped
+    networks: [internal]
+
+  nginx:
+    build: ./nginx
+    restart: unless-stopped
+    networks: [internal]
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ./nginx/${NGINX_CONF:-http.conf}:/etc/nginx/conf.d/default.conf:ro
+      - ${CERT_DIR:-./certs}:/etc/nginx/certs:ro
+      - certbot_webroot:/var/www/certbot
+    depends_on:
+      frontend: { condition: service_started }
+      gateway-service: { condition: service_healthy }
+      keycloak: { condition: service_healthy }
+
+networks:
+  internal:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  mongo_data:
+  kafka_data:
+  chroma_data:
+  certbot_webroot:

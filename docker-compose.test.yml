@@ -1,0 +1,20 @@
+# LOCAL TESTING ONLY (never on a server):  docker compose -f docker-compose.yml -f docker-compose.test.yml up -d --build
+# - replaces the Mistral API with a canned test double (tests/e2e/mock_mistral.py)
+# - imports a realm containing a throw-away test user and a password-grant client
+services:
+  mock-mistral:
+    image: python:3.11-slim
+    networks: [internal]
+    command: ["python", "/app/mock_mistral.py"]
+    volumes:
+      - ./tests/e2e/mock_mistral.py:/app/mock_mistral.py:ro
+  genai-service:
+    environment:
+      MISTRAL_API_KEY: test-double
+      MISTRAL_BASE_URL: http://mock-mistral:9911/v1
+      EMBEDDING_PROVIDER: hash
+    depends_on: [mock-mistral]
+  ai-analysis-service:
+    environment:
+      MISTRAL_API_KEY: test-double
+      MISTRAL_BASE_URL: http://mock-mistral:9911/v1

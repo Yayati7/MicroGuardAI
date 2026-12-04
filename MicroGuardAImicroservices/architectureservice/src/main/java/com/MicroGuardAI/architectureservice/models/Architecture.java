@@ -19,5 +19,8 @@ public class Architecture {
 
     private String architectureJson;
 
+    /** 2.0: BASIC (default, legacy documents have null) or ADVANCED. */
+    private String analysisMode;
+
     private LocalDateTime createdAt;
 }

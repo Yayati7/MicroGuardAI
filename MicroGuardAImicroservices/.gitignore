@@ -27,8 +27,4 @@ logs/
 .DS_Store
 Thumbs.db
 
-# Config server secrets
-configserver/src/main/resources/config/*.properties
 
-# Allow example configs
-!configserver/src/main/resources/config/*.example.properties
