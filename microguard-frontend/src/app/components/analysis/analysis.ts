@@ -45,7 +45,13 @@ export class AnalysisComponent implements OnInit {
     if (!id) { console.error('❌ PROJECT ID is null'); return; }
     this.projectId = id;
 
-    this.fetchAnalysisWithRetry();
+    // A reload / direct link starts with no Keycloak session object: restore it first (the dashboard does the same).
+    this.auth.init().then(authenticated => {
+      if (!(authenticated || this.auth.isLoggedIn())) { this.router.navigate(['/login']); return; }
+      this.fetchAnalysisWithRetry();
+    }).catch(() => {
+      if (this.auth.isLoggedIn()) this.fetchAnalysisWithRetry(); else this.router.navigate(['/login']);
+    });
   }
 
   /** Polls until the analysis document exists (RAG analysis can take up to ~2 minutes). */
