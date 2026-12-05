@@ -50,3 +50,4 @@ for folder, ((src, tmpl, lic), files) in SPEC.items():
             out[f"{folder}/{fname}"] = {"source": src, "title": title, "url": tmpl.format(page), "license": lic}
 (KB / "sources.json").write_text(json.dumps(out, indent=2), encoding="utf8")
 print(len(out), "documents in manifest")
+
