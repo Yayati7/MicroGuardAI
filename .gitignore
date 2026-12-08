@@ -45,3 +45,7 @@ MICROGUARD_AI_2.0_GENAI_GUIDE.md
 GCP_VM_DEPLOYMENT_GUIDE.md
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
+
+# Local AI tool files
+.claude/
+skills-lock.json
