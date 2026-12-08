@@ -1,5 +1,5 @@
-import { ApplicationConfig, provideBrowserGlobalErrorListeners, importProvidersFrom } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { ApplicationConfig, provideBrowserGlobalErrorListeners, importProvidersFrom, inject } from '@angular/core';
+import { provideRouter, withViewTransitions, Router } from '@angular/router';
 import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
 import { routes } from './app.routes';
 import { FormsModule } from '@angular/forms';
@@ -10,7 +10,16 @@ import { AuthInterceptor } from './services/auth.interceptor';
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
+    provideRouter(routes, withViewTransitions({
+      skipInitialTransition: true,
+      onViewTransitionCreated: ({ transition }) => {
+        const router = inject(Router);
+        const to = router.getCurrentNavigation()?.finalUrl;
+        if (to && router.isActive(to, { paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored' })) {
+          transition.skipTransition();
+        }
+      },
+    })),
     provideClientHydration(withEventReplay()),
     importProvidersFrom(FormsModule, HttpClientModule),
     // ✅ ADD THIS BLOCK (this was missing)

@@ -1,0 +1,60 @@
+<div class="page wide">
+  <header class="page-head">
+    <div>
+      <h1>Generated fixes</h1>
+      <p>Saved AI proposals. They are suggestions for review and are never applied.</p>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <mg-skeleton />
+  } @else if (!projects().length) {
+    @if (error()) {
+      <mg-state icon="alert" [title]="error()"><button type="button" class="btn secondary" (click)="load()">Try again</button></mg-state>
+    } @else {
+      <mg-state icon="wrench" title="No projects yet" text="Analyze an architecture, then generate a fix from one of its findings.">
+        <a routerLink="/new" class="btn primary">Analyze an architecture</a>
+      </mg-state>
+    }
+  } @else {
+    <div class="split-two">
+    <nav class="pick" aria-label="Projects">
+      @for (p of projects(); track p.id) {
+        <button type="button" [attr.aria-current]="p.projectId === selected() ? 'true' : null" (click)="select(p.projectId)">
+          <span>{{ p.projectName }}</span><span class="faint small">{{ p.createdAt | date: 'MMM d, h:mm a' }}</span>
+        </button>
+      }
+    </nav>
+    <div class="stack">
+    <div class="row"><a [routerLink]="['/analysis', selected()]" class="btn secondary sm">Open report</a></div>
+    @if (loadingFixes()) {
+      <mg-skeleton />
+    } @else if (error()) {
+      <mg-state icon="alert" [title]="error()"><button type="button" class="btn secondary" (click)="select(selected())">Try again</button></mg-state>
+    } @else if (!fixes().length) {
+      <mg-state icon="wrench" title="No fixes for this project" text="Open the report and choose Generate fix on a finding.">
+        <a [routerLink]="['/analysis', selected()]" class="btn primary">Open report</a>
+      </mg-state>
+    } @else {
+      <ul class="rows boxed">
+        @for (f of fixes(); track f.id) {
+          <li>
+            <a class="row-link" [routerLink]="['/analysis', selected(), 'fix', f.riskId]" [queryParams]="{ version: f.id }">
+              <span class="row-main">
+                <strong>{{ f.riskTitle }}</strong>
+                <span class="faint">{{ f.riskId }}@for (c of f.result?.changes; track $index) { · {{ c.fileName }} }</span>
+              </span>
+              <span class="row-side">
+                <mg-severity [value]="f.riskSeverity" />
+                <mg-status [value]="f.status" />
+                <time class="faint">{{ f.createdAt | date: 'MMM d, h:mm a' }}</time>
+              </span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+    </div>
+    </div>
+  }
+</div>

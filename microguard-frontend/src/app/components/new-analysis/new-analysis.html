@@ -1,0 +1,135 @@
+<ng-template mgActions>
+  <button type="button" class="btn primary sm" (click)="submit()" [disabled]="submitting()">
+    @if (submitting()) { <span class="spinner" aria-hidden="true"></span>Submitting… } @else { Analyze architecture }
+  </button>
+</ng-template>
+
+<div class="builder">
+  <div class="b-form">
+  <h1 class="sr-only">New analysis</h1>
+  <div class="mode-switch" role="radiogroup" aria-label="Analysis mode">
+    <label [class.on]="analysisMode() === 'BASIC'">
+      <input type="radio" name="mode" value="BASIC" [checked]="analysisMode() === 'BASIC'" (change)="setMode('BASIC')">
+      <span>Basic analysis</span>
+    </label>
+    <label [class.on]="analysisMode() === 'ADVANCED'">
+      <input type="radio" name="mode" value="ADVANCED" [checked]="analysisMode() === 'ADVANCED'" (change)="setMode('ADVANCED')">
+      <span>Advanced analysis</span>
+    </label>
+  </div>
+
+  <p class="faint mode-hint">{{ analysisMode() === 'BASIC' ? 'A quick assessment from your components.' : 'Adds framework, authentication and file context.' }}</p>
+
+  <form (ngSubmit)="submit()" novalidate>
+    <div>
+      <section class="step" aria-labelledby="s-arch">
+        <h2 id="s-arch"><em aria-hidden="true">1</em>Architecture</h2>
+        <div class="field">
+          <label for="project-name">Project name</label>
+          <input id="project-name" name="projectName" [(ngModel)]="name" (ngModelChange)="nameError.set('')" maxlength="100" autocomplete="off" required
+                 placeholder="payment-platform…" [attr.aria-invalid]="!!nameError()" aria-describedby="name-error">
+          <span class="field-error" id="name-error" aria-live="polite">{{ nameError() }}</span>
+        </div>
+        <div class="field">
+          <label for="service">Services <span class="optional">optional</span></label>
+          <div class="input-row">
+            <input id="service" name="service" [(ngModel)]="serviceDraft" maxlength="200" autocomplete="off" spellcheck="false"
+                   placeholder="order-service, then Enter…" (keydown.enter)="$event.preventDefault(); addService()">
+            <button type="button" class="btn secondary" (click)="addService()">Add</button>
+          </div>
+          @if (services().length) {
+            <ul class="chips" aria-label="Added services">
+              @for (s of services(); track s) {
+                <li>{{ s }}<button type="button" (click)="removeService(s)" [attr.aria-label]="'Remove ' + s"><mg-icon name="close" [size]="13" /></button></li>
+              }
+            </ul>
+          }
+        </div>
+        <div class="field">
+          <label for="database">Databases</label>
+          <mg-tags inputId="database" [(value)]="database" [ideas]="databaseIdeas" placeholder="PostgreSQL, then Enter…" />
+        </div>
+        <div class="field">
+          <label for="communication">Communication patterns</label>
+          <mg-tags inputId="communication" [(value)]="communication" [ideas]="communicationIdeas" placeholder="REST, then Enter…" />
+        </div>
+      </section>
+
+      @if (analysisMode() === 'ADVANCED') {
+        <section class="step" aria-labelledby="s-stack">
+        <h2 id="s-stack"><em aria-hidden="true">2</em>Technology &amp; security context</h2>
+          <p class="faint">All optional. They tailor proposed fixes to your stack.</p>
+          <div class="fields-2">
+            <div class="field">
+              <label for="framework">Framework</label>
+              <select id="framework" name="framework" [(ngModel)]="backendFramework">
+                <option value="">Not specified</option>
+                @for (f of frameworks; track f) { <option [value]="f">{{ f }}</option> }
+              </select>
+            </div>
+            <div class="field">
+              <label for="language">Programming language</label>
+              <select id="language" name="language" [(ngModel)]="language">
+                <option value="">Not specified</option>
+                @for (l of languages; track l) { <option [value]="l">{{ l }}</option> }
+              </select>
+            </div>
+            <div class="field">
+              <label for="version">Framework version</label>
+              <input id="version" name="version" [(ngModel)]="frameworkVersion" maxlength="30" autocomplete="off" placeholder="3.5.11…">
+            </div>
+            <div class="field">
+              <label for="auth">Authentication</label>
+              <select id="auth" name="auth" [(ngModel)]="authMechanism">
+                <option value="">Not specified</option>
+                @for (a of authOptions; track a) { <option [value]="a">{{ a }}</option> }
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section class="step" aria-labelledby="s-files">
+        <h2 id="s-files"><em aria-hidden="true">3</em>Configuration &amp; source files</h2>
+          <p class="faint small">{{ files().length }} of {{ maxFiles }} files · {{ totalKb() | number: '1.0-1' }} of {{ maxTotalKb }}&nbsp;KB</p>
+          <label class="drop" [class.over]="dragging()" (dragover)="onDragOver($event)" (dragleave)="dragging.set(false)" (drop)="onDrop($event)">
+            <mg-icon name="upload" [size]="24" />
+            <strong>Drop files here or choose files</strong>
+            <span>Up to {{ maxFiles }} text files, {{ maxFileKb }} KB each, {{ maxTotalKb }} KB in total</span>
+            <input type="file" class="sr-only" name="files" multiple [accept]="allowedExtensions" (change)="onFilesSelected($event)">
+          </label>
+          <p class="faint mono small">{{ allowedList }}</p>
+          @if (files().length) {
+            <ul class="files">
+              @for (f of files(); track f.name) {
+                <li>
+                  <mg-icon name="file" [size]="16" />
+                  <span class="file-name">{{ f.name }}</span>
+                  <span class="faint">{{ extension(f.name) }} · {{ f.size / 1024 | number: '1.0-1' }}&nbsp;KB</span>
+                  <span class="valid"><mg-icon name="check" [size]="14" />Valid</span>
+                  <button type="button" class="icon-btn" (click)="removeFile(f.name)" [attr.aria-label]="'Remove ' + f.name"><mg-icon name="close" [size]="15" /></button>
+                </li>
+              }
+            </ul>
+          }
+          <div aria-live="polite">
+            @for (e of uploadErrors(); track $index) { <p class="field-error">{{ e }}</p> }
+          </div>
+          <p class="note"><mg-icon name="key" [size]="16" />Secrets are redacted on the server before analysis. Files are read as text and never executed.</p>
+        </section>
+      }
+    </div>
+
+    <div aria-live="polite">
+      @if (formError()) { <p class="banner bad"><mg-icon name="alert" [size]="16" />{{ formError() }}</p> }
+    </div>
+    <button type="submit" class="btn primary lg submit-inline" [disabled]="submitting()">
+      @if (submitting()) { <span class="spinner" aria-hidden="true"></span>Submitting… } @else { <mg-icon name="shield" [size]="17" />Analyze architecture }
+    </button>
+  </form>
+  </div>
+
+  <aside class="b-canvas canvas" aria-label="Live architecture preview">
+    <p class="eyebrow">Live topology · only what you entered</p>
+    <mg-topology [services]="services()" [database]="database" [communication]="communication" />
+  </aside>
+</div>

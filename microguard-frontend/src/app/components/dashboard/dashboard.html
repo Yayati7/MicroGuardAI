@@ -1,218 +1,101 @@
-<!-- dashboard.html — MicroGuard AI Dashboard -->
-<div class="grid-bg"></div>
-<div class="glow-orb glow-orb-1"></div>
-<div class="scan-line"></div>
+<ng-template mgActions><a routerLink="/new" class="btn primary sm"><mg-icon name="plus" [size]="15" />New analysis</a></ng-template>
 
-<!-- NAV -->
-<nav class="nav">
-  <a class="nav-logo">
-    <div class="nav-logo-icon"></div>
-    Micro<span>Guard</span>
-  </a>
-  <ul class="nav-links">
-    <li><a href="/dashboard" style="color:var(--cyan)">Dashboard</a></li>
-  </ul>
-  <div class="badge">
-    <span class="badge-dot"></span>
-    System Online
+<div class="ops" [class.solo]="loading() || error() || !projects().length">
+  <div class="ops-main">
+    <header>
+      <h1>Security posture</h1>
+      <p class="faint">{{ name() ? 'Welcome, ' + name() + '. ' : '' }}Latest assessment of each project.</p>
+    </header>
+
+    @if (loading()) {
+      <mg-skeleton />
+    } @else if (error()) {
+      <mg-state icon="alert" title="Your projects could not be loaded" text="Check your connection, then try again.">
+        <button type="button" class="btn secondary" (click)="load()">Try again</button>
+      </mg-state>
+    } @else if (!projects().length) {
+      <mg-state icon="shield" title="No analyses yet" text="Describe your first architecture to get a risk report with supporting documentation.">
+        <a routerLink="/new" class="btn primary">Analyze an architecture</a>
+      </mg-state>
+    } @else {
+      <dl class="figures">
+        <div><dt>Projects</dt><dd>{{ projects().length }}</dd></div>
+        @if (risk(); as r) {
+          <div><dt>Assessed</dt><dd>{{ r.reports }}</dd></div>
+          <div><dt>Average score</dt><dd>{{ averageScore() ?? '—' }}</dd></div>
+          <div class="grow"><dt>{{ r.findings }} findings in latest reports</dt><dd><mg-severity-bar [counts]="r.counts" /></dd></div>
+        } @else {
+          <div class="grow"><dt>The risk summary is not available right now.</dt></div>
+        }
+      </dl>
+
+      @if (plot().length) {
+        <section aria-labelledby="plot-h">
+          <h2 id="plot-h" class="eyebrow">Architecture score, recently assessed</h2>
+          <ul class="dotplot">
+            @for (p of plot(); track p.id) {
+              <li>
+                <a [routerLink]="['/analysis', p.id]">{{ p.name }}</a>
+                <span class="track" aria-hidden="true"><b [attr.data-sev]="p.worst" [style.left.%]="p.score" [title]="'Worst finding: ' + p.worst"></b></span>
+                <span class="num">{{ p.score }}<span class="sr-only"> of 100, worst finding {{ p.worst }}</span></span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <section aria-labelledby="proj-h">
+        <div class="panel-head"><h2 id="proj-h" class="eyebrow">Recent projects</h2><a routerLink="/projects" class="small">View all</a></div>
+        <ul class="grid-table">
+          <li class="head" aria-hidden="true"><span>Project</span><span>Score</span><span>Findings by severity</span><span>Created</span><span></span></li>
+          @for (p of rows(); track p.id) {
+            <li>
+              <span class="row-main"><a [routerLink]="['/analysis', p.projectId]">{{ p.projectName }}</a>
+                <span class="faint small">{{ p.analysis ? (p.analysis.analysisMode === 'ADVANCED' ? 'Advanced' : 'Basic') : 'No analysis' }}</span></span>
+              <span>@if (p.score !== undefined) { <span class="meter"><i><b [style.width.%]="p.score"></b></i>{{ p.score }}</span> } @else if (p.analysis) { <mg-status [value]="p.analysis.status" /> } @else { <span class="faint">—</span> }</span>
+              <span>@if (p.counts) {
+                <span class="mini" role="img" [attr.aria-label]="p.counts.Critical + ' Critical, ' + p.counts.High + ' High, ' + p.counts.Medium + ' Medium, ' + p.counts.Low + ' Low'"
+                      [title]="p.counts.Critical + ' Critical · ' + p.counts.High + ' High · ' + p.counts.Medium + ' Medium · ' + p.counts.Low + ' Low'">
+                  @for (s of ['Critical', 'High', 'Medium', 'Low']; track s) { @if (p.counts[$any(s)]) { <i [attr.data-sev]="s" [style.flex-grow]="p.counts[$any(s)]"></i> } }
+                </span> }</span>
+              <time class="faint small">{{ p.createdAt | date: 'MMM d, h:mm a' }}</time>
+              <span class="row-menu">
+                <button type="button" class="icon-btn" (click)="toggleMenu($event, p.projectId)" [attr.aria-expanded]="menuFor() === p.projectId" [attr.aria-label]="'Actions for ' + p.projectName">⋯</button>
+                @if (menuFor() === p.projectId) {
+                  <div class="menu" animate.enter="pop-in" animate.leave="pop-out">
+                    <a [routerLink]="['/analysis', p.projectId]">Open report</a>
+                    <a routerLink="/fixes" [queryParams]="{ project: p.projectId }">View fixes</a>
+                    <button type="button" (click)="copyId(p.projectId)">Copy project ID</button>
+                  </div>
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      </section>
+    }
   </div>
-  <!-- Add this wherever your navbar/header area is in dashboard.html -->
-  <button (click)="logout()" 
-          style="cursor:pointer; background:transparent; border:1px solid #00bcd4; 
-                color:#00bcd4; padding:6px 16px; border-radius:4px;">
-    Logout
-  </button>
-</nav>
 
-<!-- MAIN -->
-<main class="dashboard-layout">
-
-  <!-- Header -->
-  <div class="dashboard-header fade-up">
-    <div>
-      <div class="section-tag">Dashboard</div>
-      <h1 class="dashboard-title">Security Console</h1>
-      <p class="dashboard-subtitle">Configure and analyze your microservice architecture</p>
-    </div>
-    <div class="dashboard-status">
-      <div class="status-item">
-        <div class="status-num">{{ history.length }}</div>
-        <div class="status-label">Total Scans</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Content Grid -->
-  <div class="dashboard-grid">
-
-    <!-- LEFT: New Project Form -->
-    <div class="dash-panel fade-up">
-      <div class="dash-panel-header">
-        <div class="dash-panel-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18">
-            <path d="M12 5v14M5 12h14"/>
-          </svg>
-        </div>
-        <div>
-          <h2 class="dash-panel-title">New Analysis</h2>
-          <p class="dash-panel-sub">Define your project architecture</p>
-        </div>
-      </div>
-
-      <div class="dash-form">
-        <div class="form-group">
-          <label class="form-label">Project Name</label>
-          <input class="form-control" [(ngModel)]="name" placeholder="e.g. payment-service">
-        </div>
-
-        <div class="form-row">
-          <div class="form-group">
-            <label class="form-label">Database Layer</label>
-            <input class="form-control" [(ngModel)]="database" placeholder="e.g. PostgreSQL, MongoDB">
-          </div>
-          <div class="form-group">
-            <label class="form-label">Communication</label>
-            <input class="form-control" [(ngModel)]="communication" placeholder="e.g. REST, gRPC, Kafka">
-          </div>
-        </div>
-
-        <!-- 2.0: analysis mode -->
-        <div class="mode-switch" role="tablist" aria-label="Analysis mode">
-          <button type="button" class="mode-btn" [class.active]="analysisMode === 'BASIC'" (click)="setMode('BASIC')">
-            Basic Analysis
-          </button>
-          <button type="button" class="mode-btn" [class.active]="analysisMode === 'ADVANCED'" (click)="setMode('ADVANCED')">
-            Advanced + Code Fix
-          </button>
-        </div>
-
-        <div class="advanced-box" *ngIf="analysisMode === 'ADVANCED'">
-          <p class="adv-note">
-            All fields below are optional. They let AI generate fixes tailored to your stack.
-            Without source files you get a standard implementation example for your stack.
-          </p>
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">Backend Framework</label>
-              <select class="form-control" [(ngModel)]="backendFramework">
-                <option value="">— not specified —</option>
-                <option *ngFor="let f of frameworks" [value]="f">{{ f }}</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Programming Language</label>
-              <select class="form-control" [(ngModel)]="language">
-                <option value="">— not specified —</option>
-                <option *ngFor="let l of languages" [value]="l">{{ l }}</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label class="form-label">Framework Version</label>
-              <input class="form-control" [(ngModel)]="frameworkVersion" maxlength="30" placeholder="e.g. 3.5.11">
-            </div>
-            <div class="form-group">
-              <label class="form-label">Authentication</label>
-              <select class="form-control" [(ngModel)]="authMechanism">
-                <option value="">— not specified —</option>
-                <option *ngFor="let a of authOptions" [value]="a">{{ a }}</option>
-              </select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label class="form-label">Config / Source files (optional, max {{ maxFiles }})</label>
-            <input class="form-control" type="file" multiple [accept]="allowedExtensions" (change)="onFilesSelected($event)">
-            <div class="upload-hint">Text files only ({{ allowedExtensions }}), ≤100 KB each. Secrets are redacted before analysis.</div>
-            <ul class="file-list" *ngIf="files.length">
-              <li *ngFor="let f of files"><span>{{ f.name }} · {{ (f.size / 1024) | number:'1.0-1' }} KB</span>
-                <button type="button" class="file-remove" (click)="removeFile(f.name)" aria-label="Remove file">✕</button></li>
-            </ul>
-            <ul class="upload-errors" *ngIf="uploadErrors.length">
-              <li *ngFor="let e of uploadErrors">{{ e }}</li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="form-error" *ngIf="formError">{{ formError }}</div>
-
-        <div class="form-info">
-          <svg viewBox="0 0 16 16" fill="none" width="14" height="14">
-            <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.2"/>
-            <path d="M8 7v4M8 5.5v.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
-          </svg>
-          AI will analyze your architecture for security vulnerabilities, exposed vectors, and configuration risks.
-        </div>
-
-        <button class="btn btn-primary" style="width:100%;justify-content:center;padding:15px" (click)="addProject()" [disabled]="submitting">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16">
-            <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7z"/>
-          </svg>
-          {{ analysisMode === 'ADVANCED' ? 'Run Advanced Analysis' : 'Run AI Analysis' }}
-        </button>
-      </div>
-    </div>
-
-    <!-- RIGHT: History -->
-    <div class="dash-panel fade-up">
-      <div class="dash-panel-header">
-        <div class="dash-panel-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="18" height="18">
-            <circle cx="12" cy="12" r="10"/>
-            <polyline points="12 6 12 12 16 14"/>
-          </svg>
-        </div>
-        <div>
-          <h2 class="dash-panel-title">Analysis History</h2>
-          <p class="dash-panel-sub">Previous scans and results</p>
-        </div>
-      </div>
-
-      <!-- LOADING -->
-      <div class="history-list" *ngIf="!historyLoaded">
-        <div class="history-item" *ngFor="let x of [1,2,3]">
-          <div class="skeleton" style="height:16px; width:60%"></div>
-        </div>
-      </div>
-
-      <!-- EMPTY STATE -->
-      <div class="history-empty" *ngIf="historyLoaded && history.length === 0">
-        <div class="empty-icon">
-          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.2" width="40" height="40">
-            <rect x="8" y="12" width="32" height="28" rx="2"/>
-            <path d="M16 12V8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/>
-            <path d="M24 22v10M19 27h10"/>
-          </svg>
-        </div>
-        <p class="empty-title">No analyses yet</p>
-        <p class="empty-sub">Run your first analysis to see results here</p>
-      </div>
-
-      <!-- HISTORY LIST -->
-      <div class="history-list" *ngIf="historyLoaded && history.length > 0">
-        <div
-          class="history-item"
-          *ngFor="let item of history"
-          (click)="viewHistory(item.projectId)"
-        >
-          <div class="history-item-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="14" height="14">
-              <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7z"/>
-            </svg>
-          </div>
-          <div class="history-item-info">
-            <div class="history-item-name">{{ item.projectName }}</div>
-            <div class="history-item-date">{{ item.createdAt | date:'MMM d, y · h:mm a' }}</div>
-          </div>
-          <div class="history-item-arrow">
-            <svg viewBox="0 0 16 16" fill="none" width="14" height="14">
-              <path d="M6 12l4-4-4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-        </div>
-      </div>
-
-    </div>
-
-  </div>
-</main>
+  @if (!loading() && !error() && projects().length) {
+    <aside class="ops-side">
+      <h2 class="eyebrow">Highest severity in latest reports</h2>
+      @for (x of priority(); track x.project.projectId + x.risk.id) {
+        <a class="hot" [attr.data-sev]="x.risk.severity" [routerLink]="['/analysis', x.project.projectId]" [queryParams]="{ finding: x.risk.id }">
+          <mg-severity [value]="x.risk.severity" /><span>{{ x.risk.title }}</span><span class="faint small">{{ x.project.projectName }}</span>
+        </a>
+      } @empty {
+        <p class="faint small">No Critical or High findings in the latest reports.</p>
+      }
+      <h2 class="eyebrow">Activity</h2>
+      <ul class="timeline">
+        @for (a of activity(); track a.id) {
+          <li [attr.data-tone]="a.tone"><a [routerLink]="a.link" [queryParams]="a.query">{{ a.title }}</a><span class="faint small">{{ a.detail }} · {{ a.createdAt | date: 'MMM d, h:mm a' }}</span></li>
+        } @empty {
+          <li><span class="faint small">Nothing yet.</span></li>
+        }
+      </ul>
+      @if (fixesFailed()) { <p class="faint small">Some fix history could not be loaded.</p> }
+      <p class="faint small">Fix activity covers your 6 newest projects.</p>
+    </aside>
+  }
+</div>

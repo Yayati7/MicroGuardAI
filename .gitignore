@@ -43,3 +43,5 @@ MICROGUARD_AI_2.0_DOCUMENTATION.md
 MICROGUARD_AI_2.0_PROGRESS.md
 MICROGUARD_AI_2.0_GENAI_GUIDE.md
 GCP_VM_DEPLOYMENT_GUIDE.md
+# Playwright CLI output (may contain credentials)
+.playwright-cli/

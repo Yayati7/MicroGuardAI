@@ -1,74 +1,119 @@
-import { Component, OnInit, NgZone, ChangeDetectorRef, Inject, PLATFORM_ID } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Component, OnDestroy, OnInit, PLATFORM_ID, computed, effect, inject, signal, untracked } from '@angular/core';
+import { DatePipe, isPlatformBrowser } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../services/api.service';
-import { CommonModule, isPlatformBrowser } from '@angular/common';
 import { AuthService } from '../../services/auth.service';
+import { ensureSession } from '../../core/session';
+import { RemediationStore } from '../../core/remediation.store';
+import { SEVERITIES, countSeverities, newestFirst, severityOf } from '../../core/analysis-utils';
+import { Icon } from '../../ui/icon';
+import { SeverityBadge, SeverityBar, StatusBadge } from '../../ui/badges';
+import { Evidence } from '../../ui/evidence';
+import { Skeleton, StateBlock } from '../../ui/states';
+import { Topology } from '../../ui/topology';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { Topbar, TopbarActions } from '../../core/topbar';
+import { downloadText, reportMarkdown } from '../../core/analysis-utils';
 
 @Component({
   selector: 'app-analysis',
-  standalone: true,
-  imports: [CommonModule],
+  imports: [DatePipe, RouterLink, Icon, SeverityBadge, SeverityBar, StatusBadge, Evidence, Skeleton, StateBlock, Topology, TopbarActions],
   templateUrl: './analysis.html',
-  styleUrls: ['./analysis.css']
 })
-export class AnalysisComponent implements OnInit {
+export class AnalysisComponent implements OnInit, OnDestroy {
+  private route = inject(ActivatedRoute);
+  private api = inject(ApiService);
+  private auth = inject(AuthService);
+  private router = inject(Router);
+  private browser = isPlatformBrowser(inject(PLATFORM_ID));
+  store = inject(RemediationStore);
 
-  projectId: string = '';
-  /** Legacy shape kept for the plain-text view: [{ result: '...' }] */
-  result: any[] = [];
-  loading = true;
+  projectId = this.route.snapshot.paramMap.get('id') || '';
+  projectName = signal('');
+  loading = signal(true);
+  analysis = signal<any>(null);
+  /** Plain-text result: legacy analyses, fallback analyses and the stored copy. */
+  text = signal('');
+  private query = toSignal(this.route.queryParamMap);
+  private bar = inject(Topbar);
+  tab = computed(() => this.query()?.get('tab') || 'findings');
+  filter = signal('All');
+  /** The finding shown in the detail pane; on narrow screens it replaces the list once chosen. */
+  selected = computed(() => this.visible().find(r => r.id === this.query()?.get('finding')) || this.visible()[0] || null);
+  picked = computed(() => !!this.query()?.get('finding'));
+  evidenceOpen = signal(false);
+  exported = signal(false);
+  readonly tabs = [['findings', 'Findings'], ['summary', 'Summary'], ['architecture', 'Architecture'], ['fixes', 'Fix history']];
+  fixes = signal<any[]>([]);
+  copied = signal(false);
 
-  // ── 2.0 ──
-  analysis: any = null;            // latest ai_analysis document
-  report: any = null;              // structured RAG report (analysis.structuredReport) or null for legacy results
-  expanded = new Set<string>();
-  generating = new Set<string>();
-  fixErrors: Record<string, string> = {};
-  fixes: any[] = [];               // fix history (newest first)
-  openFixId: string | null = null; // fix opened from the history list
-  copied = '';
+  report = computed(() => this.analysis()?.structuredReport || null);
+  risks = computed<any[]>(() => this.report()?.risks || []);
+  counts = computed(() => countSeverities(this.risks()));
+  filters = computed(() => ['All', ...SEVERITIES.filter(s => this.counts()[s])]);
+  visible = computed(() => this.filter() === 'All' ? this.risks() : this.risks().filter(r => severityOf(r.severity) === this.filter()));
+  warnings = computed<string[]>(() => [...new Set<string>([...(this.analysis()?.warnings || []), ...(this.report()?.warnings || [])])]);
+  failed = computed(() => this.analysis()?.status === 'FAILED');
 
-  constructor(
-    private route: ActivatedRoute,
-    private api: ApiService,
-    private zone: NgZone,
-    private auth: AuthService,
-    private router: Router,
-    private cdr: ChangeDetectorRef,
-    @Inject(PLATFORM_ID) private platformId: Object
-  ) {}
+  /** What the user submitted, as stored with the analysis (file contents are never stored). */
+  architecture = computed(() => {
+    try {
+      const a = JSON.parse(this.analysis()?.architectureJson || '');
+      const text = (v: unknown) => typeof v === 'string' ? v : '';
+      const result = {
+        services: Array.isArray(a.services) ? a.services.map(String) : [],
+        database: text(a.database),
+        communication: text(a.communication),
+        files: Array.isArray(a.fileNames) ? a.fileNames.map(String) : [],
+      };
+      return result.services.length || result.database || result.communication ? result : null;
+    } catch { return null; }
+  });
+
+  countFor(filter: string): number {
+    return filter === 'All' ? this.risks().length : this.counts()[filter as keyof ReturnType<typeof this.counts>];
+  }
+
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private destroyed = false;
+
+  constructor() {
+    effect(() => this.bar.context.set(this.projectName()));
+    // Reload saved fixes whenever a generation finishes.
+    effect(() => { if (this.store.finished()) untracked(() => { if (this.report()) this.loadFixes(); }); });
+  }
 
   ngOnInit() {
-    if (!isPlatformBrowser(this.platformId)) return;
-
-    const id = this.route.snapshot.paramMap.get('id');
-    if (!id) { console.error('❌ PROJECT ID is null'); return; }
-    this.projectId = id;
-
-    // A reload / direct link starts with no Keycloak session object: restore it first (the dashboard does the same).
-    this.auth.init().then(authenticated => {
-      if (!(authenticated || this.auth.isLoggedIn())) { this.router.navigate(['/login']); return; }
+    if (!this.browser || !this.projectId) return;
+    ensureSession(this.auth, this.router).then(ok => {
+      if (!ok) return;
+      this.loadName();
       this.fetchAnalysisWithRetry();
-    }).catch(() => {
-      if (this.auth.isLoggedIn()) this.fetchAnalysisWithRetry(); else this.router.navigate(['/login']);
     });
+  }
+
+  ngOnDestroy() {
+    this.destroyed = true;
+    clearTimeout(this.timer);
+    this.bar.context.set('');
+  }
+
+  private loadName() {
+    this.api.getProjects()
+      .then(res => this.projectName.set((res.data || []).find((p: any) => p.projectId === this.projectId)?.projectName || ''))
+      .catch(() => {});
   }
 
   /** Polls until the analysis document exists (RAG analysis can take up to ~2 minutes). */
   fetchAnalysisWithRetry(retries = 45) {
+    if (this.destroyed) return;
     this.api.getAnalysis(this.projectId).then(res => {
       if (res.data && res.data.length > 0) {
-        const docs = [...res.data].sort((a: any, b: any) => (b.createdAt || '').localeCompare(a.createdAt || ''));
-        this.zone.run(() => {
-          this.applyAnalysis(docs[0]);
-          this.loading = false;
-          this.cdr.detectChanges();
-        });
-        this.loadFixes();
+        this.apply(newestFirst<any>(res.data)[0]);
         return;
       }
       if (retries > 0) {
-        setTimeout(() => this.fetchAnalysisWithRetry(retries - 1), 3000);
+        this.timer = setTimeout(() => this.fetchAnalysisWithRetry(retries - 1), 3000);
       } else {
         this.fallbackToStoredResult();
       }
@@ -79,88 +124,61 @@ export class AnalysisComponent implements OnInit {
   private fallbackToStoredResult() {
     this.api.getProjects().then(res => {
       const match = (res.data || []).find((p: any) => p.projectId === this.projectId);
-      this.zone.run(() => {
-        if (match && match.aiResult) this.result = [{ result: match.aiResult }];
-        this.loading = false;
-        this.cdr.detectChanges();
-      });
-    }).catch(() => this.zone.run(() => { this.loading = false; this.cdr.detectChanges(); }));
+      if (match?.aiResult) this.text.set(match.aiResult);
+      this.loading.set(false);
+    }).catch(() => this.loading.set(false));
   }
 
-  private applyAnalysis(doc: any) {
-    this.analysis = doc;
-    this.report = doc.structuredReport || null;
-    this.result = [{ result: doc.result }];
-    if (this.report?.risks?.length) this.expanded.add(this.report.risks[0].id);
+  private apply(doc: any) {
+    this.analysis.set(doc);
+    this.text.set(doc.result || '');
+    this.loading.set(false);
+    // A just-submitted project may not have been saved yet when the page first asked for its name.
+    if (!this.projectName()) this.loadName();
+    if (doc.structuredReport) this.loadFixes();
+  }
+
+  retry() {
+    this.loading.set(true);
+    this.fetchAnalysisWithRetry();
   }
 
   loadFixes() {
-    if (!this.report) return;
-    this.api.getFixHistory(this.projectId).then(res => {
-      this.zone.run(() => { this.fixes = res.data || []; this.cdr.detectChanges(); });
-    }).catch(() => {});
+    this.api.getFixHistory(this.projectId).then(res => this.fixes.set(res.data || [])).catch(() => {});
   }
 
-  toggle(riskId: string) {
-    this.expanded.has(riskId) ? this.expanded.delete(riskId) : this.expanded.add(riskId);
+  show(params: Record<string, string | null>) {
+    this.evidenceOpen.set(false);
+    this.router.navigate([], { relativeTo: this.route, queryParams: params, queryParamsHandling: 'merge', replaceUrl: true });
+  }
+
+  setFilter(value: string) {
+    this.filter.set(value);
+    this.show({ finding: null });
+  }
+
+  exportReport() {
+    const name = this.projectName() || this.projectId;
+    downloadText(`assessment-${name.replace(/[^\w.-]+/g, '-')}.md`, reportMarkdown(name, this.analysis()));
+    this.exported.set(true);
+    setTimeout(() => this.exported.set(false), 1500);
   }
 
   latestFix(riskId: string): any {
-    return this.fixes.find(f => f.riskId === riskId && f.status === 'COMPLETED') || null;
+    return this.fixes().find(f => f.riskId === riskId && f.status === 'COMPLETED') || null;
   }
 
-  async generateFix(risk: any) {
-    this.generating.add(risk.id);
-    delete this.fixErrors[risk.id];
-    this.cdr.detectChanges();
-    try {
-      const res = await this.api.generateFix(this.projectId, risk.id);
-      this.zone.run(() => { this.fixes = [res.data, ...this.fixes]; });
-    } catch (e: any) {
-      this.zone.run(() => {
-        this.fixErrors[risk.id] = e?.response?.data?.message || 'Could not generate a fix. Please try again.';
-      });
-      this.loadFixes();
-    } finally {
-      this.zone.run(() => { this.generating.delete(risk.id); this.cdr.detectChanges(); });
-    }
+  /** Starts the generation and opens the remediation workspace. */
+  generate(riskId: string) {
+    this.store.generate(this.projectId, riskId);
+    this.router.navigate(['/analysis', this.projectId, 'fix', riskId]);
   }
 
-  openFix(id: string) { this.openFixId = this.openFixId === id ? null : id; }
-
-  severityClass(sev: string): string { return 'sev-' + (sev || 'medium').toLowerCase(); }
-
-  /** Only http(s) links are rendered as anchors. */
-  safeUrl(u: string): string { return /^https?:\/\//i.test(u || '') ? u : ''; }
-
-  async copy(text: string, key: string) {
+  async copyText() {
     try {
-      await navigator.clipboard.writeText(text || '');
-      this.copied = key;
-      setTimeout(() => { this.copied = ''; this.cdr.detectChanges(); }, 1500);
-      this.cdr.detectChanges();
+      await navigator.clipboard.writeText(this.text());
+      this.copied.set(true);
+      setTimeout(() => this.copied.set(false), 1500);
     } catch { /* clipboard unavailable */ }
-  }
-
-  download(fileName: string, text: string) {
-    const safe = (fileName || 'fix.txt').replace(/[^\w.\-]/g, '_');
-    const url = URL.createObjectURL(new Blob([text || ''], { type: 'text/plain;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = safe; a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  /** Whole proposal as one Markdown file (for review / PR description). */
-  downloadAll(fix: any) {
-    const r = fix.result || {};
-    let md = `# Fix proposal: ${fix.riskTitle}\n\n> AI-generated suggestion for human review. Not compiled, tested or applied.\n\n`;
-    md += `## Problem\n${r.originalProblem || ''}\n\n## Root cause\n${r.rootCause || ''}\n\n## Solution\n${r.suggestedSolution || ''}\n\n`;
-    if (r.dependencies?.length) md += `## Dependencies\n${r.dependencies.map((d: string) => '- ' + d).join('\n')}\n\n`;
-    for (const c of r.changes || []) {
-      md += `## ${c.fileName}\n${c.description || ''}\n\n\`\`\`${c.language || ''}\n${c.after}\n\`\`\`\n\n`;
-    }
-    if (r.implementationSteps?.length) md += `## Steps\n${r.implementationSteps.map((s: string, i: number) => `${i + 1}. ${s}`).join('\n')}\n\n`;
-    if (r.testingRecommendations?.length) md += `## Testing\n${r.testingRecommendations.map((s: string) => '- ' + s).join('\n')}\n`;
-    this.download(`fix-${fix.riskId}.md`, md);
   }
 }

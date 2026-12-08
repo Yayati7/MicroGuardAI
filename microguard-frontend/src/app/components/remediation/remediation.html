@@ -1,0 +1,91 @@
+<ng-template mgActions>
+  <a [routerLink]="['/analysis', projectId]" [queryParams]="{ finding: riskId }" class="btn secondary sm">Back to report</a>
+  @if (!generating() && fix()) { <button type="button" class="btn secondary sm" (click)="generate()">Regenerate fix</button> }
+  @if (fix()?.result) {
+    <button type="button" class="btn primary sm" (click)="downloadAll()"><mg-icon [name]="saved() ? 'check' : 'download'" [size]="15" />{{ saved() ? 'Saved' : 'Download proposal' }}</button>
+  }
+</ng-template>
+
+<div class="review-ws">
+  <p class="review-strip"><mg-icon name="shield" [size]="15" /><span><strong>AI-generated proposal. Review, validate and test before applying.</strong>
+    MicroGuard never modifies your files, runs this code or deploys it.</span></p>
+
+  @if (error()) { <p class="banner bad inset" role="alert"><mg-icon name="alert" [size]="16" />{{ error() }}</p> }
+
+  <div class="rv" [class.solo]="loading() || !fix()?.result">
+    <aside class="rv-files">
+      @if (files().length) {
+        <p class="eyebrow">Changed files</p>
+        <ul>
+          @for (f of files(); track $index; let i = $index) {
+            <li><button type="button" [attr.aria-current]="current() === f ? 'true' : null" (click)="fileIndex.set(i)">
+              <span class="mono">{{ f.change.fileName }}</span>
+              @if (f.added !== undefined) { <span class="stat-diff"><i class="add">+{{ f.added }}</i> <i class="del">−{{ f.removed }}</i></span> }
+              @else { <span class="faint small">{{ f.change.isExample ? 'example' : f.change.partial ? 'section' : 'new' }}</span> }
+            </button></li>
+          }
+        </ul>
+      }
+      @if (versions().length) {
+        <p class="eyebrow">Versions</p>
+        <nav class="versions" aria-label="Saved versions">
+          @for (v of versions(); track v.id) {
+            <a [routerLink]="[]" [queryParams]="{ version: v.id }" [attr.aria-current]="v.id === fix()?.id ? 'true' : null">
+              {{ v.createdAt | date: 'MMM d, h:mm:ss a' }}@if (v.status !== 'COMPLETED') { · {{ v.status === 'FAILED' ? 'failed' : 'pending' }} }
+            </a>
+          }
+        </nav>
+      }
+    </aside>
+
+    <section class="rv-editor" aria-label="Proposed code">
+      @if (generating()) {
+        <div class="waiting" role="status"><span class="spinner big" aria-hidden="true"></span><h2>Generating a fix…</h2>
+          <p>This usually takes up to a minute or two. The result is saved to this project's fix history.</p></div>
+      }
+      @if (loading()) {
+        <div class="tab-body"><mg-skeleton /></div>
+      } @else if (loadError()) {
+        <div class="tab-body"><mg-state icon="alert" title="Saved fixes could not be loaded"><button type="button" class="btn secondary" (click)="load()">Try again</button></mg-state></div>
+      } @else if (!fix()) {
+        @if (!generating()) {
+          <div class="tab-body"><mg-state icon="wrench" title="No fix has been generated for this finding" [text]="risk()?.recommendedSolution || ''">
+            <button type="button" class="btn primary" (click)="generate()">Generate fix</button>
+          </mg-state></div>
+        }
+      } @else if (fix().status === 'FAILED') {
+        <div class="tab-body"><mg-state icon="alert" title="This generation failed" [text]="fix().error || ''"><button type="button" class="btn primary" (click)="generate()">Try again</button></mg-state></div>
+      } @else if (!fix().result) {
+        <div class="tab-body"><mg-state icon="clock" title="No result yet" text="This request has not returned a proposal."><mg-status [value]="fix().status" /></mg-state></div>
+      } @else {
+        @if (fix().result.mode === 'STANDARD_EXAMPLE') {
+          <p class="banner inset"><mg-icon name="info" [size]="16" />No source files were supplied, so this is a standard implementation example for your stack, not a patch of your code.</p>
+        }
+        @for (w of fix().result.warnings; track $index) { <p class="banner warn inset"><mg-icon name="alert" [size]="16" />{{ w }}</p> }
+        @for (f of current() ? [current()] : []; track fix().id + f.change.fileName) {
+          @if (f.change.description) { <p class="change-desc">{{ f.change.description }}</p> }
+          <mg-code [change]="f.change" />
+        } @empty {
+          <div class="tab-body"><mg-state icon="code" title="The proposal contains no code changes" /></div>
+        }
+      }
+    </section>
+
+    <aside class="rv-why">
+      <p class="row">@if (severity()) { <mg-severity [value]="severity()" /> }<span class="faint">{{ risk()?.category }} · {{ riskId }}</span></p>
+      <h1>{{ title() }}</h1>
+      @if (fix()?.result; as r) {
+        <div class="prose">
+          <h3>Problem</h3><p>{{ r.originalProblem }}</p>
+          <h3>Root cause</h3><p>{{ r.rootCause }}</p>
+          <h3>Solution</h3><p>{{ r.suggestedSolution }}</p>
+          @if (r.explanation) { <h3>Explanation</h3><p>{{ r.explanation }}</p> }
+          @if (r.dependencies?.length) { <h3>Dependencies</h3><ul class="mono">@for (d of r.dependencies; track $index) { <li>{{ d }}</li> }</ul> }
+          @if (r.implementationSteps?.length) { <h3>Implementation steps</h3><ol>@for (s of r.implementationSteps; track $index) { <li>{{ s }}</li> }</ol> }
+          @if (r.testingRecommendations?.length) { <h3>Testing</h3><ul>@for (s of r.testingRecommendations; track $index) { <li>{{ s }}</li> }</ul> }
+          <h3>Documentation</h3><mg-evidence [references]="r.references" />
+        </div>
+      }
+    </aside>
+  </div>
+</div>

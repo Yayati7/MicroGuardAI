@@ -1,0 +1,61 @@
+<a class="skip" href="#main" (click)="skip($event)">Skip to content</a>
+<div class="shell" [class.collapsed]="collapsed()" [class.drawer-open]="drawer()">
+  <aside class="sidebar" id="sidebar">
+    <div class="side-head">
+      <a routerLink="/dashboard" aria-label="MicroGuard AI overview"><mg-brand [compact]="collapsed() && !drawer()" /></a>
+      <button type="button" class="icon-btn only-mobile" (click)="drawer.set(false)" aria-label="Close navigation"><mg-icon name="close" /></button>
+    </div>
+    <nav aria-label="Primary">
+      @for (group of groups; track group.label) {
+        <p class="nav-group label">{{ group.label }}</p>
+        @for (item of group.items; track item.path) {
+          <a [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page" [attr.data-tip]="collapsed() ? item.label : null" [attr.aria-label]="collapsed() ? item.label : null">
+            <mg-icon [name]="item.icon" /><span class="label">{{ item.label }}</span>
+            @if (item.path === '/projects' && bar.projectCount() !== null) { <span class="nav-meta label">{{ bar.projectCount() }}</span> }
+            @if ($any(item).key) { <kbd class="nav-meta label">{{ $any(item).key }}</kbd> }
+          </a>
+        }
+      }
+    </nav>
+    <div class="side-foot">
+      <button type="button" class="side-btn only-desktop" (click)="toggleCollapsed()" [attr.aria-expanded]="!collapsed()"
+              [attr.data-tip]="collapsed() ? 'Expand sidebar' : null" [attr.aria-label]="collapsed() ? 'Expand sidebar' : null">
+        <mg-icon name="panel" /><span class="label">{{ collapsed() ? 'Expand sidebar' : 'Collapse sidebar' }}</span>
+      </button>
+      <div class="user">
+        @if (menu()) {
+          <div class="menu" animate.enter="pop-in" animate.leave="pop-out">
+            <p><strong>{{ name() }}</strong><span>{{ email() }}</span></p>
+            <button type="button" (click)="logout()"><mg-icon name="logout" [size]="16" />Log out</button>
+          </div>
+        }
+        <button type="button" class="user-btn" (click)="menu.update(v => !v)" [attr.aria-expanded]="menu()" aria-label="Account menu">
+          <span class="avatar" aria-hidden="true">{{ (name() || '?').charAt(0).toUpperCase() }}</span>
+          <span class="user-name label"><strong>{{ name() || 'Account' }}</strong><span>{{ email() }}</span></span>
+        </button>
+      </div>
+    </div>
+  </aside>
+  <div class="scrim" (click)="drawer.set(false)" aria-hidden="true"></div>
+
+  <div class="shell-main" [attr.inert]="drawer() ? '' : null">
+    <header class="topbar">
+      <button type="button" class="icon-btn only-mobile" (click)="drawer.set(true)" aria-label="Open navigation" aria-controls="sidebar"><mg-icon name="menu" /></button>
+      <nav aria-label="Breadcrumb" class="crumbs">
+        <ol>
+          @for (c of crumbs(); track $index; let last = $last) {
+            <li [attr.aria-current]="last ? 'page' : null">
+              @if (!last && c === 'Projects & history') { <a routerLink="/projects">{{ c }}</a> } @else { {{ c === 'Report' && bar.context() ? bar.context() : c }} }
+            </li>
+          }
+        </ol>
+      </nav>
+      <div class="top-actions">
+        @if (bar.actions(); as actions) { <ng-container [ngTemplateOutlet]="actions" /> }
+      </div>
+    </header>
+    <main id="main" #main tabindex="-1" class="content">
+      <router-outlet />
+    </main>
+  </div>
+</div>

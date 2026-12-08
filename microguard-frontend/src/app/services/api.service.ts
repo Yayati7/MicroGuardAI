@@ -44,6 +44,12 @@ export class ApiService {
   }
 
   // ── 2.0 ──────────────────────────────────────────────
+  /** Existing backend endpoint (own history only); used for the dashboard and project list. */
+  async getUserAnalyses(userId: string) {
+    const headers = await this.getHeaders();
+    return axios.get(`${this.baseUrl}/api/analysis/user/${userId}`, { headers });
+  }
+
   async generateFix(projectId: string, riskId: string) {
     const headers = await this.getHeaders();
     return axios.post(`${this.baseUrl}/api/analysis/${projectId}/remediation`, { riskId }, { headers, timeout: 300000 });

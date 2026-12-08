@@ -73,7 +73,7 @@ export class AuthService {
     return this.initPromise!;
   }
 
-  login(): any {
+  login(method: 'google' | 'password' | 'register' = 'google'): any {
     if (!this.isBrowser) return;
 
     const kc = new Keycloak({
@@ -91,10 +91,9 @@ export class AuthService {
         sessionStorage.setItem('mg_id_token', kc.idToken || '');
         window.location.href = appOrigin() + '/dashboard';
       } else {
-        kc.login({
-          redirectUri: appOrigin() + '/dashboard',
-          idpHint: 'google'
-        });
+        const redirectUri = appOrigin() + '/dashboard';
+        if (method === 'register') kc.register({ redirectUri });
+        else kc.login({ redirectUri, ...(method === 'google' ? { idpHint: 'google' } : {}) });
       }
     });
   }
@@ -146,10 +145,7 @@ export class AuthService {
       sessionStorage.removeItem('mg_refresh_token');
       sessionStorage.removeItem('mg_id_token');
 
-      this.keycloak.login({
-        redirectUri: appOrigin() + '/dashboard',
-        idpHint: 'google'
-      });
+      this.keycloak.login({ redirectUri: appOrigin() + '/dashboard' });
 
       return '';
     }

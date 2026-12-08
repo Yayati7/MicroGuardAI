@@ -1,124 +1,47 @@
-<!-- login.html — MicroGuard AI Login -->
-<div class="grid-bg"></div>
-<div class="glow-orb glow-orb-1"></div>
-<div class="glow-orb glow-orb-2"></div>
-<div class="scan-line"></div>
-
-<div class="login-layout">
-
-  <!-- Left Panel -->
-  <div class="login-left">
-    <a href="/" class="nav-logo login-logo">
-      <div class="nav-logo-icon"></div>
-      Micro<span>Guard</span>
-    </a>
-
-    <div class="login-left-content">
-      <div class="badge fade-up">
-        <span class="badge-dot"></span>
-        Secure Authentication
-      </div>
-
-      <h1 class="login-headline fade-up">
-        Analyze.<br>
-        Detect.<br>
-        <span style="color:var(--cyan)">Protect.</span>
-      </h1>
-
-      <p class="login-sub fade-up">
-        Sign in to access your security dashboard and run
-        AI-powered architecture analysis.
-      </p>
-
-      <!-- Decorative security metrics -->
-      <div class="login-metrics fade-up">
-        <div class="metric-row">
-          <span class="metric-label">Threat Detection</span>
-          <div class="metric-bar"><div class="metric-fill" style="width:94%"></div></div>
-          <span class="metric-val">94%</span>
-        </div>
-        <div class="metric-row">
-          <span class="metric-label">API Coverage</span>
-          <div class="metric-bar"><div class="metric-fill" style="width:87%"></div></div>
-          <span class="metric-val">87%</span>
-        </div>
-        <div class="metric-row">
-          <span class="metric-label">Scan Accuracy</span>
-          <div class="metric-bar"><div class="metric-fill" style="width:99%"></div></div>
-          <span class="metric-val">99%</span>
-        </div>
-      </div>
+<main class="login">
+  <mg-live-bg variant="circuit" />
+  <section class="login-aside">
+    <a routerLink="/" aria-label="MicroGuard AI home"><mg-brand /></a>
+    <div>
+      <h2>Your architecture, under watch</h2>
+      <svg class="core" viewBox="0 0 400 400" aria-hidden="true">
+        <circle class="ring" cx="200" cy="200" r="164"/><circle class="ring" cx="200" cy="200" r="116"/>
+        <g class="spin"><path class="arc" d="M200 36a164 164 0 0 1 150 98"/><path class="arc" d="M200 364a164 164 0 0 1-150-98"/></g>
+        <g class="spin rev"><path class="arc v" d="M84 200a116 116 0 0 1 62-102"/><path class="arc v" d="M316 200a116 116 0 0 1-62 102"/></g>
+        <path class="shield" d="M200 122l62 24v46c0 40-27 70-62 86-35-16-62-46-62-86v-46z"/>
+        <path class="mesh" d="M200 168l-27 47h54z"/>
+        <circle class="hub" cx="200" cy="168" r="8"/><circle class="hub" cx="173" cy="215" r="8"/><circle class="hub" cx="227" cy="215" r="8"/>
+        <g class="sat"><rect x="156" y="20" width="88" height="28" rx="8"/><text x="200" y="38">GATEWAY</text></g><g class="sat"><rect x="308" y="136" width="88" height="28" rx="8"/><text x="352" y="154">SERVICES</text></g><g class="sat"><rect x="254" y="324" width="88" height="28" rx="8"/><text x="298" y="342">DATA</text></g><g class="sat"><rect x="58" y="324" width="88" height="28" rx="8"/><text x="102" y="342">KAFKA</text></g><g class="sat"><rect x="4" y="136" width="88" height="28" rx="8"/><text x="48" y="154">AI</text></g>
+      </svg>
     </div>
-  </div>
+    <p class="faint small">Findings by severity, retrieved documentation, and proposed fixes that are never applied automatically.</p>
+  </section>
 
-  <!-- Right Panel -->
-  <div class="login-right">
-    <div class="login-card fade-up">
-
-      <div class="login-card-header">
-        <div class="login-card-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="28" height="28">
-            <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7z"/>
-          </svg>
-        </div>
-        <h2 class="login-card-title">Welcome Back</h2>
-        <p class="login-card-sub">Continue with your SSO provider</p>
-      </div>
-
-      <!-- SSO Button -->
-      <button class="btn-sso" (click)="login()">
-        <div class="btn-sso-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="20" height="20">
-            <circle cx="12" cy="7" r="4"/>
-            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-          </svg>
-        </div>
-        <span>Continue with Keycloak SSO</span>
-        <svg viewBox="0 0 16 16" fill="none" width="16" height="16">
-          <path d="M3 8H13M13 8L9 4M13 8L9 12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+  <section class="login-main">
+    <div class="login-box">
+      <span class="eyebrow"><mg-icon name="key" [size]="14" />Secure sign-in</span>
+      <h1>Sign in</h1>
+      <p>Open your projects, reports and proposed fixes.</p>
+      <button type="button" class="btn lg sso google" (click)="login('google')" [disabled]="redirecting()">
+        @if (redirecting() && method() === 'google') {
+          <span class="spinner" aria-hidden="true"></span>Redirecting…
+        } @else {
+          <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>Continue with Google
+        }
       </button>
-
-      <div class="login-divider">
-        <span>Secure · Encrypted · Compliant</span>
+      <span class="or">or</span>
+      <button type="button" class="btn secondary lg sso" (click)="login('password')" [disabled]="redirecting()">
+        @if (redirecting() && method() === 'password') { <span class="spinner" aria-hidden="true"></span>Redirecting… }
+        @else { <mg-icon name="key" [size]="18" />Log in with password }
+      </button>
+      <p class="signup">No account?
+        <button type="button" class="linklike" (click)="login('register')" [disabled]="redirecting()">{{ redirecting() && method() === 'register' ? 'Redirecting…' : 'Create account' }}</button>
+      </p>
+      <div aria-live="polite">
+        @if (slow()) { <p class="banner warn"><mg-icon name="alert" [size]="16" />Sign-in is taking longer than expected. Check your connection and try again.</p> }
       </div>
-
-      <!-- Feature List -->
-      <div class="login-features">
-        <div class="login-feature">
-          <div class="lf-check">
-            <svg viewBox="0 0 12 12" fill="none" width="10" height="10">
-              <path d="M2 6L5 9L10 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-          <span>End-to-end encrypted sessions</span>
-        </div>
-        <div class="login-feature">
-          <div class="lf-check">
-            <svg viewBox="0 0 12 12" fill="none" width="10" height="10">
-              <path d="M2 6L5 9L10 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-          <span>Role-based access control</span>
-        </div>
-        <div class="login-feature">
-          <div class="lf-check">
-            <svg viewBox="0 0 12 12" fill="none" width="10" height="10">
-              <path d="M2 6L5 9L10 3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-          <span>MFA-enabled SSO integration</span>
-        </div>
-      </div>
-
-      <div class="login-footer">
-        Don't have access?
-        <a href="mailto:admin@microguard.io" style="color:var(--cyan);text-decoration:none;">
-          Request an invite
-        </a>
-      </div>
-
+      <p class="faint">Sign-in is handled by Keycloak using OAuth2. MicroGuard AI never sees your Google password.</p>
+      <a routerLink="/">Back to home</a>
     </div>
-  </div>
-
-</div>
+  </section>
+</main>

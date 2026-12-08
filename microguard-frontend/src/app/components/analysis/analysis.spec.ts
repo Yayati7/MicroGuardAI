@@ -1,22 +1,13 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { AnalysisComponent } from './analysis';
 
 describe('Analysis', () => {
-  let component: AnalysisComponent;
-  let fixture: ComponentFixture<AnalysisComponent>;
-
-  beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [AnalysisComponent],
-    }).compileComponents();
-
-    fixture = TestBed.createComponent(AnalysisComponent);
-    component = fixture.componentInstance;
+  it('should create', async () => {
+    await TestBed.configureTestingModule({ imports: [AnalysisComponent], providers: [provideRouter([])] }).compileComponents();
+    const fixture = TestBed.createComponent(AnalysisComponent);
     await fixture.whenStable();
-  });
-
-  it('should create', () => {
-    expect(component).toBeTruthy();
+    expect(fixture.componentInstance).toBeTruthy();
   });
 });

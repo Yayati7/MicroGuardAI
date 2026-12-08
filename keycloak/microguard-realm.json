@@ -2,7 +2,7 @@
   "realm": "microguard",
   "enabled": true,
   "sslRequired": "external",
-  "registrationAllowed": false,
+  "registrationAllowed": true,
   "loginWithEmailAllowed": true,
   "accessTokenLifespan": 900,
   "clients": [

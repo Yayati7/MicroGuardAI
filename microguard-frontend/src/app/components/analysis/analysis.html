@@ -1,263 +1,166 @@
-<!-- analysis.html — MicroGuard AI Analysis Results -->
-<div class="grid-bg"></div>
-<div class="glow-orb glow-orb-1"></div>
-<div class="scan-line"></div>
+<ng-template mgActions>
+  @if (report()) {
+    <button type="button" class="btn secondary sm" (click)="exportReport()"><mg-icon [name]="exported() ? 'check' : 'download'" [size]="15" />{{ exported() ? 'Exported' : 'Export report' }}</button>
+  }
+  <a routerLink="/new" class="btn secondary sm hide-narrow">New analysis</a>
+</ng-template>
 
-<!-- NAV -->
-<nav class="nav">
-  <a class="nav-logo">
-    <div class="nav-logo-icon"></div>
-    Micro<span>Guard</span>
-  </a>
-  <ul class="nav-links">
-    <li><a href="/dashboard">Dashboard</a></li>
-    <li><a href="/analysis" style="color:var(--cyan)">Analysis</a></li>
-  </ul>
-  <a href="/dashboard" class="btn btn-outline" style="padding:10px 20px;font-size:12px;">
-    ← Back
-  </a>
-</nav>
-
-<!-- MAIN -->
-<main class="analysis-layout">
-
-  <!-- Page Header -->
-  <div class="analysis-header fade-up">
-    <div class="analysis-header-left">
-      <div class="section-tag">AI Analysis Report</div>
-      <h1 class="analysis-title">Security Analysis</h1>
-      <div class="analysis-id">
-        <span class="analysis-id-label">Project ID</span>
-        <span class="analysis-id-val">{{ projectId || '—' }}</span>
-      </div>
+<div class="report">
+  <header class="rep-head">
+    <div class="rep-id">
+      <h1>{{ projectName() || 'Analysis report' }}</h1>
+      <p class="meta">
+        @if (analysis(); as a) {
+          <mg-status [value]="a.status" />
+          <span>{{ a.analysisMode === 'ADVANCED' ? 'Advanced' : 'Basic' }}</span>
+          @if (a.createdAt) { <time>{{ a.createdAt | date: 'MMM d, y, h:mm a' }}</time> }
+        }
+        <span class="mono" [title]="projectId">{{ projectId.slice(0, 8) }}</span>
+      </p>
     </div>
-    <div class="analysis-header-right" *ngIf="!loading && (report || result.length > 0)">
-      <div class="badge" style="font-size:12px">
-        <span class="badge-dot"></span>
-        Analysis Complete
-      </div>
+    @if (report(); as r) {
+      <div class="rep-score"><b>{{ r.score }}</b><span>/100<br>architecture score</span></div>
+      <div class="rep-dist"><span class="eyebrow">{{ risks().length }} findings</span><mg-severity-bar [counts]="counts()" /></div>
+      <p class="rep-ground">
+        @if (r.ragUsed) { <mg-icon name="book" [size]="16" />Grounded in {{ r.retrievedCount }} retrieved documentation passages }
+        @else { <mg-icon name="alert" [size]="16" />Not grounded in documentation }
+      </p>
+    }
+  </header>
+
+  @if (loading() || failed() || (!report() && !text())) {
+    <div class="tab-body">
+  @if (loading()) {
+    <section class="panel waiting" role="status">
+      <span class="spinner big" aria-hidden="true"></span>
+      <h2>Waiting for the analysis…</h2>
+      <p>Your architecture is processed in the background. This page checks every few seconds; it can take a couple of minutes.
+        You can leave and come back from Projects &amp; history.</p>
+    </section>
+    <mg-skeleton />
+  } @else if (failed()) {
+    <mg-state icon="alert" title="The analysis failed" [text]="text()">
+      <a routerLink="/new" class="btn primary">Submit again</a>
+    </mg-state>
+  } @else if (!report() && !text()) {
+    <mg-state icon="clock" title="No analysis found yet" text="This project may still be processing, or no result was saved for it.">
+      <button type="button" class="btn primary" (click)="retry()">Check again</button>
+      <a routerLink="/projects" class="btn secondary">Back to projects</a>
+    </mg-state>
+  }
     </div>
-  </div>
+  } @else {
+    @if (warnings().length) {
+      <div class="warn-strip">@for (w of warnings(); track w) { <p><mg-icon name="alert" [size]="15" />{{ w }}</p> }</div>
+    }
 
-  <!-- LOADING STATE -->
-  <div class="loading-state fade-up" *ngIf="loading">
-    <div class="loading-terminal">
-      <div class="terminal-header">
-        <div class="terminal-dots">
-          <span></span><span></span><span></span>
-        </div>
-        <div class="terminal-title">analyzing...</div>
-      </div>
-      <div class="loading-body">
-        <div class="loading-scanner">
-          <div class="scanner-bar"></div>
-        </div>
-        <div class="loading-steps">
-          <div class="loading-step active">
-            <div class="step-pulse"></div>
-            <span>Parsing architecture graph</span>
-          </div>
-          <div class="loading-step active">
-            <div class="step-pulse"></div>
-            <span>Running threat model</span>
-          </div>
-          <div class="loading-step">
-            <div class="step-pulse pending"></div>
-            <span>Scoring vulnerabilities</span>
-          </div>
-          <div class="loading-step">
-            <div class="step-pulse pending"></div>
-            <span>Generating remediation plan</span>
-          </div>
-        </div>
-        <div class="loading-message">
-          ⏳ AI is analyzing your microservice security posture...
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- EMPTY STATE -->
-  <div class="empty-result fade-up" *ngIf="!loading && !report && result.length === 0">
-    <div class="empty-icon">
-      <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.2" width="40" height="40">
-        <circle cx="24" cy="24" r="18"/>
-        <path d="M24 16v8M24 30v2"/>
-      </svg>
-    </div>
-    <h3 class="empty-title">No Analysis Found</h3>
-    <p class="empty-sub">This project may still be processing or the analysis was not found.</p>
-    <a href="/dashboard" class="btn btn-outline" style="margin-top:24px">Return to Dashboard</a>
-  </div>
-
-  <!-- RESULTS: structured RAG report (2.0) -->
-  <div class="analysis-results fade-up" *ngIf="!loading && report">
-
-    <div class="score-card">
-      <div>
-        <div class="score-num">{{ report.score }}</div>
-        <div class="score-label">Architecture score</div>
-      </div>
-      <div class="score-summary">{{ report.summary }}</div>
-      <span class="rag-badge" *ngIf="report.ragUsed" title="Grounded in retrieved documentation">
-        RAG · {{ report.retrievedCount }} passages
-      </span>
-      <span class="rag-badge" *ngIf="!report.ragUsed" style="color:#ffd166;border-color:#ffd166">Not doc-grounded</span>
-    </div>
-
-    <div class="review-banner" *ngIf="report.warnings?.length">
-      <div *ngFor="let w of report.warnings">{{ w }}</div>
-    </div>
-
-    <div class="risk-card" *ngFor="let risk of report.risks">
-      <div class="risk-head" (click)="toggle(risk.id)">
-        <span class="sev" [ngClass]="severityClass(risk.severity)">{{ risk.severity }}</span>
-        <span class="risk-title">{{ risk.title }}</span>
-        <span class="risk-cat">{{ risk.category }}</span>
-      </div>
-
-      <div class="risk-body" *ngIf="expanded.has(risk.id)">
-        <h4>Description</h4><div>{{ risk.description }}</div>
-        <h4>Root cause</h4><div>{{ risk.rootCause }}</div>
-        <h4>Why it exists</h4><div>{{ risk.whyItExists }}</div>
-        <h4>Potential impact</h4><div>{{ risk.impact }}</div>
-        <h4>Recommended solution</h4><div>{{ risk.recommendedSolution }}</div>
-
-        <h4>Supporting documentation</h4>
-        <ul class="ref-list" *ngIf="risk.references?.length; else noRefs">
-          <li *ngFor="let ref of risk.references">
-            <a *ngIf="safeUrl(ref.url)" [href]="safeUrl(ref.url)" target="_blank" rel="noopener noreferrer">{{ ref.source }} — {{ ref.title }}</a>
-            <span *ngIf="!safeUrl(ref.url)">{{ ref.source }} — {{ ref.title }}</span>
-            <span *ngIf="ref.section"> · {{ ref.section }}</span>
-            <span class="ref-excerpt">“{{ ref.excerpt }}…”</span>
-          </li>
-        </ul>
-        <ng-template #noRefs><div class="risk-cat">No supporting documentation was matched for this risk.</div></ng-template>
-
-        <div class="fix-actions">
-          <button class="mini-btn" [disabled]="generating.has(risk.id)" (click)="generateFix(risk)">
-            {{ generating.has(risk.id) ? 'Generating fix… (up to ~1 min)' : (latestFix(risk.id) ? 'Regenerate fix' : 'Generate fix') }}
+    @if (report(); as r) {
+      <nav class="tabs" aria-label="Report sections">
+        @for (t of tabs; track t[0]) {
+          <button type="button" [attr.aria-current]="tab() === t[0] ? 'page' : null" (click)="show({ tab: t[0] })">{{ t[1] }}
+            @if (t[0] === 'fixes' && fixes().length) { <span class="pill">{{ fixes().length }}</span> }
           </button>
-        </div>
-        <div class="form-error" *ngIf="fixErrors[risk.id]">{{ fixErrors[risk.id] }}</div>
+        }
+      </nav>
 
-        <ng-container *ngIf="latestFix(risk.id) as fix">
-          <ng-container *ngTemplateOutlet="fixView; context: { $implicit: fix }"></ng-container>
-        </ng-container>
-      </div>
-    </div>
+      @if (tab() === 'findings') {
+        @if (!risks().length) {
+          <div class="tab-body"><mg-state icon="check" title="No findings reported" text="The analysis did not return any risks for this architecture." /></div>
+        } @else {
+          <div class="split" [class.picked]="picked()">
+            <section class="f-list" aria-label="Findings">
+              <div class="f-filters" role="group" aria-label="Filter findings by severity">
+                @for (f of filters(); track f) { <button type="button" [attr.aria-pressed]="filter() === f" (click)="setFilter(f)">{{ f }} <span class="pill">{{ countFor(f) }}</span></button> }
+              </div>
+              <ul>
+                @for (risk of visible(); track risk.id) {
+                  <li>
+                    <button type="button" class="finding" [attr.data-sev]="risk.severity" [attr.aria-current]="selected()?.id === risk.id ? 'true' : null" (click)="show({ finding: risk.id })">
+                      <span class="f-top"><mg-severity [value]="risk.severity" /><span class="mono faint">{{ risk.id }}</span></span>
+                      <span class="f-title">{{ risk.title }}</span>
+                      <span class="faint small">{{ risk.category }}@if (latestFix(risk.id)) { · fix saved }</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            </section>
 
-    <!-- Fix history -->
-    <div class="fix-history" *ngIf="fixes.length">
-      <div class="section-tag">Fix history</div>
-      <div *ngFor="let fix of fixes">
-        <div class="fix-history-item" (click)="openFix(fix.id)">
-          <span>{{ fix.riskId }} · {{ fix.riskTitle }}</span>
-          <span class="risk-cat">{{ fix.status }} · {{ fix.createdAt | date:'MMM d, h:mm a' }}</span>
-        </div>
-        <div *ngIf="openFixId === fix.id && fix.status === 'COMPLETED'">
-          <ng-container *ngTemplateOutlet="fixView; context: { $implicit: fix }"></ng-container>
-        </div>
-        <div class="form-error" *ngIf="openFixId === fix.id && fix.status === 'FAILED'">{{ fix.error }}</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- RESULTS: legacy plain text (1.0 results, or when the structured report is unavailable) -->
-  <div class="analysis-results fade-up" *ngIf="!loading && !report && result.length > 0">
-    <div class="result-item" *ngFor="let item of result">
-
-      <!-- Result Content -->
-      <div class="result-card">
-        <div class="result-card-header">
-          <div class="result-card-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="16" height="16">
-              <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.25C17.25 22.15 21 17.25 21 12V7z"/>
-            </svg>
+            @for (risk of selected() ? [selected()] : []; track risk.id) {
+              <section class="f-detail" aria-labelledby="f-title">
+                <button type="button" class="btn ghost sm f-back" (click)="show({ finding: null })">← All findings</button>
+                <p class="row"><mg-severity [value]="risk.severity" /><span class="faint">{{ risk.category }} · {{ risk.id }}</span></p>
+                <h2 id="f-title">{{ risk.title }}</h2>
+                <p class="eyebrow">What the AI concluded</p>
+                <p class="lead">{{ risk.description }}</p>
+                <dl class="chain" [attr.data-sev]="risk.severity">
+                  <div><dt>Root cause</dt><dd>{{ risk.rootCause || '—' }}</dd></div>
+                  <div><dt>Why it exists</dt><dd>{{ risk.whyItExists || '—' }}</dd></div>
+                  <div><dt>Potential impact</dt><dd>{{ risk.impact || '—' }}</dd></div>
+                </dl>
+                <div class="remedy-box">
+                  <p class="eyebrow">Recommended remediation</p>
+                  <p>{{ risk.recommendedSolution }}</p>
+                  <div class="row">
+                    @if (store.isGenerating(projectId, risk.id)) {
+                      <a class="btn secondary" [routerLink]="['fix', risk.id]"><span class="spinner" aria-hidden="true"></span>Generating fix…</a>
+                    } @else if (latestFix(risk.id)) {
+                      <a class="btn primary" [routerLink]="['fix', risk.id]">View proposed fix</a>
+                      <button type="button" class="btn secondary" (click)="generate(risk.id)">Regenerate fix</button>
+                    } @else {
+                      <button type="button" class="btn primary" (click)="generate(risk.id)"><mg-icon name="wrench" [size]="16" />Generate fix</button>
+                    }
+                    <span class="faint small">Proposal only. Nothing is applied.</span>
+                  </div>
+                  @if (store.errorFor(projectId, risk.id); as err) { <p class="field-error" role="alert">{{ err }}</p> }
+                </div>
+              </section>
+              <aside class="f-evidence" [class.open]="evidenceOpen()">
+                <button type="button" class="ev-toggle" (click)="evidenceOpen.update(v => !v)" [attr.aria-expanded]="evidenceOpen()">
+                  <mg-icon name="book" [size]="15" />Retrieved evidence · {{ risk.references?.length || 0 }}<mg-icon name="down" [size]="15" />
+                </button>
+                <div class="ev-body"><mg-evidence [references]="risk.references" /></div>
+              </aside>
+            }
           </div>
-          <span class="result-card-title">Security Report</span>
-          <div class="result-card-actions">
-            <button class="result-action-btn" title="Copy" (click)="copy(item.result, 'legacy')">
-              <svg viewBox="0 0 16 16" fill="none" width="14" height="14">
-                <rect x="2" y="5" width="9" height="11" rx="1" stroke="currentColor" stroke-width="1.2"/>
-                <path d="M5 5V4a1 1 0 0 1 1-1h7a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-1" stroke="currentColor" stroke-width="1.2"/>
-              </svg>
-            </button>
-          </div>
+        }
+      } @else if (tab() === 'summary') {
+        <div class="tab-body narrow"><h2>Assessment summary</h2><p class="lead">{{ r.summary }}</p>
+          <p class="faint">AI-generated. {{ r.model ? 'Model: ' + r.model : '' }}</p></div>
+      } @else if (tab() === 'architecture') {
+        <div class="tab-body">
+          @if (architecture(); as arch) {
+            <h2>Submitted architecture</h2>
+            @if (arch.files.length) { <p class="faint">Files: {{ arch.files.join(', ') }}</p> }
+            <div class="canvas"><mg-topology [services]="arch.services" [database]="arch.database" [communication]="arch.communication" /></div>
+          } @else {
+            <mg-state icon="flow" title="No architecture was stored with this analysis" />
+          }
         </div>
-
-        <div class="result-content">
-          <pre class="result-pre">{{ item.result }}</pre>
+      } @else {
+        <div class="tab-body">
+          @if (fixes().length) {
+            <ul class="rows boxed">
+              @for (f of fixes(); track f.id) {
+                <li><a class="row-link" [routerLink]="['fix', f.riskId]" [queryParams]="{ version: f.id }">
+                  <span class="row-main"><strong>{{ f.riskTitle }}</strong><span class="faint">{{ f.riskId }}</span></span>
+                  <span class="row-side"><mg-status [value]="f.status" /><time class="faint">{{ f.createdAt | date: 'MMM d, h:mm a' }}</time></span>
+                </a></li>
+              }
+            </ul>
+          } @else {
+            <mg-state icon="wrench" title="No fixes yet" text="Open a finding and choose Generate fix." />
+          }
         </div>
-      </div>
-
-    </div>
-  </div>
-
-  <!-- Fix proposal view (shared by the risk card and the history list) -->
-  <ng-template #fixView let-fix>
-    <div class="fix-view" *ngIf="fix.result as r">
-      <div class="review-banner">{{ r.disclaimer }}</div>
-      <div class="review-banner" *ngIf="r.mode === 'STANDARD_EXAMPLE'">
-        No source files were supplied, so this is a <strong>standard implementation example</strong> for your stack, not a patch of your code.
-      </div>
-      <div class="review-banner" *ngFor="let w of r.warnings">{{ w }}</div>
-
-      <h4>Original problem</h4><div>{{ r.originalProblem }}</div>
-      <h4>Root cause</h4><div>{{ r.rootCause }}</div>
-      <h4>Suggested solution</h4><div>{{ r.suggestedSolution }}</div>
-
-      <ng-container *ngIf="r.dependencies?.length">
-        <h4>Required dependencies</h4>
-        <ul class="steps-list"><li *ngFor="let d of r.dependencies">{{ d }}</li></ul>
-      </ng-container>
-
-      <div *ngFor="let c of r.changes">
-        <h4>{{ c.fileName }} <span class="risk-cat" *ngIf="c.partial">(partial — changed section only)</span></h4>
-        <div>{{ c.description }}</div>
-        <div class="fix-actions">
-          <button class="mini-btn" (click)="copy(c.after, fix.id + c.fileName)">{{ copied === fix.id + c.fileName ? 'Copied ✓' : 'Copy' }}</button>
-          <button class="mini-btn" (click)="download(c.fileName, c.after)">Download</button>
+      }
+    } @else {
+      <section class="tab-body" aria-labelledby="plain">
+        <div class="panel-head">
+          <h2 id="plain">Analysis (plain text)</h2>
+          <button type="button" class="btn ghost sm" (click)="copyText()"><mg-icon [name]="copied() ? 'check' : 'copy'" [size]="15" />{{ copied() ? 'Copied' : 'Copy' }}</button>
         </div>
-        <div class="code-grid" *ngIf="c.before; else afterOnly">
-          <div class="code-col"><h5>Before (your file, secrets redacted)</h5><pre class="code-block before">{{ c.before }}</pre></div>
-          <div class="code-col"><h5>After (suggested)</h5><pre class="code-block after">{{ c.after }}</pre></div>
-        </div>
-        <ng-template #afterOnly>
-          <div class="code-col"><h5>Suggested {{ c.isExample ? 'example' : 'code' }}</h5><pre class="code-block after">{{ c.after }}</pre></div>
-        </ng-template>
-      </div>
-
-      <h4>Explanation of changes</h4><div>{{ r.explanation }}</div>
-      <ng-container *ngIf="r.implementationSteps?.length">
-        <h4>Implementation steps</h4>
-        <ol class="steps-list"><li *ngFor="let s of r.implementationSteps">{{ s }}</li></ol>
-      </ng-container>
-      <ng-container *ngIf="r.testingRecommendations?.length">
-        <h4>Testing recommendations</h4>
-        <ul class="steps-list"><li *ngFor="let s of r.testingRecommendations">{{ s }}</li></ul>
-      </ng-container>
-      <ng-container *ngIf="r.references?.length">
-        <h4>Documentation</h4>
-        <ul class="ref-list">
-          <li *ngFor="let ref of r.references">
-            <a *ngIf="safeUrl(ref.url)" [href]="safeUrl(ref.url)" target="_blank" rel="noopener noreferrer">{{ ref.source }} — {{ ref.title }}</a>
-            <span *ngIf="!safeUrl(ref.url)">{{ ref.source }} — {{ ref.title }}</span>
-          </li>
-        </ul>
-      </ng-container>
-      <div class="fix-actions"><button class="mini-btn" (click)="downloadAll(fix)">Download full proposal (.md)</button></div>
-    </div>
-  </ng-template>
-
-  <!-- Footer Actions -->
-  <div class="analysis-actions fade-up" *ngIf="!loading">
-    <a href="/dashboard" class="btn btn-outline">
-      <svg viewBox="0 0 16 16" fill="none" width="14" height="14">
-        <path d="M10 12L6 8l4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      New Analysis
-    </a>
-  </div>
-
-</main>
+        <p class="faint">No structured findings are available for this analysis, so fixes cannot be generated from it.</p>
+        <pre class="plain">{{ text() }}</pre>
+      </section>
+    }
+  }
+</div>
